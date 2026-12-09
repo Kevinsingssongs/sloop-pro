@@ -164,6 +164,7 @@ static const preset_t ANALOG_PRESETS[] = {
     /* (mod) PLUCK page: soft, bubbly Juno brass and plucks */
     {"SUN PLUCK", {0, 10, 64, 0, 66, 30, 16, 64}, {0, 70, 30, 50}, 34, 0, FX(0, 50, 60, 40), XP(P_ITYPE + 1, 8, P_IA + 1, 40, P_IB + 1, 80, X_MWF, 1)},
     {"SAW PLUCK", {0, 10, 64, 0, 64, 40, 0, 64}, {0, 70, 20, 40}, 60, 0, FX(0, 40, 44, 34), XP(X_MWF, 1)},
+    {"PICKED BS", {1, 4, 64, 0, 56, 20, 24, 64}, {0, 56, 60, 20}, 36, 1, FX(0, 0, 0, 4), XP(P_TRANS + 1, -12)},
 };
 
 /* (after Clipper 1.2) UNISON (voice.c unison_spread): both oscillators moved by r (Q32) of a turn of the note,

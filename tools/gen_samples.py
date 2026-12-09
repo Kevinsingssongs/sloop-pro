@@ -45,8 +45,8 @@ TR = 22050                                   # stored sample rate
 # envelope fades, "kit" one sample per key).
 # The other slots are user sets loaded from the web editor.
 # (mod, Kevin's library: the piano and the horns are gone, their flash went to the drums: 32 kHz, longer cymbals)
-CC0_SETS = [("BASS", "oneshot"), ("VIBES", "oneshot"),
-            ("STRGS", "oneshot"), ("FLUTE", "sus"), ("SCRCH", "oneshot"), ("KIT", "kit"),
+# (mod: the upright bass and the vibraphone gone too)
+CC0_SETS = [("STRGS", "oneshot"), ("FLUTE", "sus"), ("SCRCH", "oneshot"), ("KIT", "kit"),
             ("PIANO", "piano")]                      # (mod: the original grand back, after the kit: the numbers kept)
 MEASURED_TUNING = ()                         # sets recorded off A440 (measured near the named note)
 
@@ -55,12 +55,6 @@ MEASURED_TUNING = ()                         # sets recorded off A440 (measured 
 # (mod) Kevin's library: the SAMPLE presets, none per set by itself: (set, name, E[], env, mono, sends, more)
 SET_PRESETS = {}
 EXTRA_PRESETS = [
-    ("BASS", "UPRIGHT BS", [0, 0, 0, 0, 104, 0, 10, 0], (0, 127, 127, 28), 1, (0, 0, 4, 8), ()),
-    ("BASS", "DARK UPRGHT", [0, 0, 0, 0, 76, 0, 24, 0], (0, 127, 127, 30), 1, (0, 0, 0, 6), ()),
-    ("BASS", "TAPE UPRGHT", [0, 0, 40, 0, 88, 0, 30, 0], (0, 127, 127, 26), 1, (0, 10, 0, 8), ("P_LD_PIT", 1, "P_LRATE", 30)),
-    ("VIBES", "TYCHO VIBES", [0, 0, 0, 0, 112, 0, 0, 0], (0, 127, 127, 80), 0, (0, 30, 34, 40), ("P_LD_AMP", 20, "P_LRATE", 86)),
-    ("VIBES", "VIBE TREM", [0, 0, 0, 0, 120, 0, 0, 0], (0, 127, 127, 72), 0, (0, 24, 40, 34), ("P_LSYNC", 8, "P_LWAVE", 1, "P_LD_AMP", 60, "P_LPOL", 1)),
-    ("VIBES", "DUSTY VIBES", [0, -12, 50, 0, 70, 0, 20, 0], (0, 127, 127, 70), 0, (0, 40, 30, 44), ("P_LD_PIT", 1, "P_LRATE", 26)),
     ("FLUTE", "MELLO FLUTE", [0, 0, 30, 0, 90, 0, 10, 0], (16, 80, 120, 60), 0, (0, 30, 20, 40), ("P_LD_PIT", 2, "P_LRATE", 24)),
     ("PIANO", "GRAND PNO", [0, 0, 0, 0, 127, 0, 0, 0], (0, 110, 0, 58), 0, (0, 6, 8, 24), ()),   # SLOOP's own
     ("PIANO", "DUSTY PNO", [0, 0, 34, 0, 96, 0, 24, 0], (0, 98, 0, 52), 0, (0, 8, 10, 22), ()),

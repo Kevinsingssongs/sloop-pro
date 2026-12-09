@@ -389,6 +389,7 @@ static const preset_t TRIO_PRESETS[] = {
     {"BRASS STAB", {0, 0, 0, 2, 0, 50, 44, 64}, {4, 50, 40, 24}, 46, 0, FX(0, 80, 18, 30), XP(X_MWF, 1)},
     {"CLOUD BRASS", {1, 0, -12, 3, 0, 42, 28, 40}, {40, 90, 116, 70}, 28, 0, FX(0, 100, 20, 64), XP(P_LD_SHP + 1, 20, P_LRATE + 1, 14, X_MWF, 1)},
     {"BUBBLE PLK", {0, 0, 0, 2, 0, 56, 60, 64}, {0, 64, 20, 34}, 56, 0, FX(0, 80, 40, 36), XP(X_MWF, 1)},
+    {"ROUND SUB", {4, 0, -12, 0, 0, 30, 0, 64}, {0, 70, 120, 22}, 0, 1, FX(0, 0, 0, 2), XP(P_TRANS + 1, -12)},
 };
 
 /* (after Clipper 1.2) UNISON (voice.c unison_spread): the three oscillators moved by r (Q32) of a turn of the

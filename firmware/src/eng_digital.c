@@ -127,6 +127,9 @@ static const preset_t DIGITAL_PRESETS[] = {
     {"GLASS PLUCK", {4, 2, 1, 3, 64, 18, 0, 0}, {0, 80, 20, 54}, 0, 0, FX(0, 30, 40, 40)},
     {"KALIMBA PLK", {4, 4, 1, 6, 52, 24, 0, 0}, {0, 78, 0, 58}, 0, 0, FX(0, 10, 30, 40)},
     {"MARIMBA PLK", {4, 4, 1, 1, 60, 30, 0, 0}, {0, 80, 0, 60}, 0, 0, FX(0, 10, 26, 34)},
+    {"FM VIBES", {4, 4, 1, 7, 40, 60, 0, 0}, {0, 90, 30, 70}, 0, 0, FX(0, 30, 30, 40), XP(P_LD_AMP + 1, 20, P_LRATE + 1, 86)},   /* (mod, for TYCHO VIBES) */
+    {"DREAM BOX", {4, 4, 3, 9, 45, 75, 0, 0}, {0, 90, 0, 75}, 0, 0, FX(0, 20, 34, 50)},
+    {"TREM BELLS", {4, 6, 1, 13, 50, 90, 0, 0}, {0, 100, 0, 90}, 0, 0, FX(0, 10, 50, 50), XP(P_LSYNC + 1, 8, P_LWAVE + 1, 1, P_LD_AMP + 1, 70, P_LPOL + 1, 1)},
 };
 
 /* (after Clipper 1.2) UNISON (voice.c unison_spread): the four operators moved together by r (Q32) of a turn of

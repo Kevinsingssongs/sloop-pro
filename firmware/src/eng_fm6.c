@@ -378,6 +378,7 @@ static const preset_t FM6_PRESETS[] = {
     {"WOOD BASS", {0, 0, -6, 0, 0, 0, 0, 5}, {0, 0, 127, 0}, 0, 1, FX(0, 0, 4, 10), XP(P_TRANS + 1, -24, P_ITYPE + 1, 1, P_IA + 1, 80)},
     {"TINE TREM", {0, 0, 0, 0, 0, 0, 0, 0}, {0, 0, 127, 0}, 0, 0, FX(0, 45, 40, 35), XP(P_LSYNC + 1, 7, P_LWAVE + 1, 0, P_LD_AMP + 1, 80, P_LPOL + 1, 1)},
     {"GLASS ECHO", {0, 0, 0, 0, 0, 0, 0, 1}, {0, 0, 127, 0}, 0, 0, FX(0, 10, 90, 60)},
+    {"TYCHO BELLS", {0, 0, -6, 0, 0, 0, 6, 1}, {0, 0, 127, 0}, 0, 0, FX(0, 30, 50, 60)},
 };
 
 /* (after Clipper 1.2) UNISON (voice.c unison_spread): the six operators moved together by r (Q32) of a turn of

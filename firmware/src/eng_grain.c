@@ -437,12 +437,11 @@ static void grain_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
 
 static const preset_t GRAIN_PRESETS[] = {
     /* (mod) Kevin's library (the factory sounds are gone): tools in /tmp/lib/build.py's order */
-    {"VIBES HAZE", {1, 30, 90, 90, 0, 30, 20, 80}, {20, 100, 120, 90}, 0, 0, FX(0, 40, 30, 70), XP(P_LD_PIT + 1, 1, P_LRATE + 1, 14, X_MWF, 1)},
-    {"GHOST PAD", {2, 35, 110, 88, 0, 35, 18, 70}, {80, 100, 120, 100}, 0, 0, FX(0, 40, 20, 75), XP(P_LD_PIT + 1, 1, P_LRATE + 1, 16, X_MWF, 1)},
-    {"STARDUST", {1, 40, 90, 100, 12, 50, 30, 80}, {80, 100, 124, 110}, 0, 0, FX(0, 40, 30, 80), XP(P_LD_PIT + 1, 1, P_LRATE + 1, 10, X_MWF, 1)},
-    {"ANGEL FLUT", {3, 50, 110, 90, 12, 40, 16, 70}, {70, 100, 122, 100}, 0, 0, FX(0, 50, 20, 80), XP(X_MWF, 1)},
-    {"GRAIN PULSE", {2, 35, 110, 88, 0, 35, 18, 70}, {40, 100, 120, 90}, 0, 0, FX(0, 30, 40, 60), XP(P_LSYNC + 1, 8, P_LWAVE + 1, 3, P_LD_AMP + 1, 90, P_LPOL + 1, 1)},
-    {"GRAIN GATE", {3, 40, 104, 80, -12, 25, 20, 60}, {40, 100, 120, 95}, 0, 0, FX(0, 30, 30, 60), XP(P_SLCR + 1, 1, P_SLPAT + 1, 4, P_SLRATE + 1, 1)},
+    {"GHOST PAD", {0, 35, 110, 88, 0, 35, 18, 70}, {80, 100, 120, 100}, 0, 0, FX(0, 40, 20, 75), XP(P_LD_PIT + 1, 1, P_LRATE + 1, 16, X_MWF, 1)},
+    {"STARDUST", {0, 40, 90, 100, 12, 50, 30, 80}, {80, 100, 124, 110}, 0, 0, FX(0, 40, 30, 80), XP(P_LD_PIT + 1, 1, P_LRATE + 1, 10, X_MWF, 1)},
+    {"ANGEL FLUT", {1, 50, 110, 90, 12, 40, 16, 70}, {70, 100, 122, 100}, 0, 0, FX(0, 50, 20, 80), XP(X_MWF, 1)},
+    {"GRAIN PULSE", {0, 35, 110, 88, 0, 35, 18, 70}, {40, 100, 120, 90}, 0, 0, FX(0, 30, 40, 60), XP(P_LSYNC + 1, 8, P_LWAVE + 1, 3, P_LD_AMP + 1, 90, P_LPOL + 1, 1)},
+    {"GRAIN GATE", {1, 40, 104, 80, -12, 25, 20, 60}, {40, 100, 120, 95}, 0, 0, FX(0, 30, 30, 60), XP(P_SLCR + 1, 1, P_SLPAT + 1, 4, P_SLRATE + 1, 1)},
 };
 
 static const engine_t ENG_GRAIN = {

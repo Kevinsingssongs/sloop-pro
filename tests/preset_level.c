@@ -12,7 +12,7 @@ static int has(const char *n, const char *w) { return strstr(n, w) != 0; }
 static int role_of(const char *n)
 {
     static const char *const LIB_BASS[] = {"MOOG ROUND", "TAME FUZZ", "HOFNER", "SYNTH PICK", "FM ROUND", "FM DEEP",
-                                           "FM SLAP", "CZ PLUCK B", "WOBBLY BS", "WOW BASS"};   /* (mod) the BASS page's, by name */
+                                           "FM SLAP", "CZ PLUCK B", "WOBBLY BS", "WOW BASS", "PLUCK UPRT", "PICKED BS", "ROUND SUB"};   /* (mod) the BASS page's, by name */
     uint32_t b;
     for (b = 0; b < sizeof LIB_BASS / sizeof LIB_BASS[0]; b++)
         if (!strcmp(LIB_BASS[b], n))

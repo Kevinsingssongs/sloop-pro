@@ -269,6 +269,7 @@ static const preset_t PHYS_PRESETS[] = {
     {"NYLON BASS", {PM_STRING, 40, 36, 70, 30, 80, 0, 10}, {0, 100, 127, 26}, 0, 1, FX(0, 0, 0, 6), XP(P_TRANS + 1, -12)},
     /* (mod) PLUCK page: soft, bubbly Juno brass and plucks */
     {"NYLON PLK", {PM_STRING, 40, 50, 80, 30, 80, 0, 10}, {0, 100, 127, 50}, 0, 0, FX(0, 20, 30, 40)},
+    {"PLUCK UPRT", {PM_STRING, 50, 30, 70, 40, 90, 0, 12}, {0, 100, 127, 28}, 0, 1, FX(0, 0, 0, 8), XP(P_TRANS + 1, -12)},   /* (mod, for UPRIGHT BS) */
 };
 
 static const engine_t ENG_PHYS = {
