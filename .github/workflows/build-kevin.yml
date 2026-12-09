@@ -4,7 +4,7 @@
 name: Build SLOOP Pro (mods)
 on:
   push:
-    branches: [main, kevin-mods]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
