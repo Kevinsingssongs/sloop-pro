@@ -21,6 +21,7 @@ static uint32_t up_rank(uint32_t slot);
 static void up_name(uint32_t k, char *b);
 static void up_slot_label(char *b, uint32_t k);
 static void up_ui(uint32_t op, uint32_t k);
+static int up_store(uint32_t k, const char *name);   /* (mod) save-to-favourite: upreset.c */
 UI_SMALL static uint32_t user_of(const track_t *t)    /* user preset slot its sound came from, UP_SLOTS = none */
 {
     return t->user && up_used(t->user - 1u) ? t->user - 1u : UP_SLOTS;
@@ -710,8 +711,8 @@ UI_SMALL static void select_engine(uint32_t e)
 /* the factory presets as one list by kind (basses, keys, organs, pads, leads, plucks and bells, stabs,
  * the rest), then the used user presets: the PRESETS knob and the PRESETS page browse it. By name: an
  * engine's preset table may change order; tests/ui_pages_test.c checks every preset is here once */
-enum { BK_BASS, BK_KEYS, BK_ORGAN, BK_PAD, BK_LEAD, BK_PLUCK, BK_STAB, BK_FX, BK_JUNO };   /* (mod: JUNO, its own page) */
-static const char *const BANK_KIND[] = {"BASS", "KEYS", "ORGN", "PAD", "LEAD", "PLCK", "STAB", "FX", "JUNO"};
+enum { BK_BASS, BK_KEYS, BK_ORGAN, BK_PAD, BK_LEAD, BK_PLUCK, BK_STAB, BK_FX, BK_JUNO, BK_DREAM };   /* (mod: JUNO, DREAM) */
+static const char *const BANK_KIND[] = {"BASS", "KEYS", "ORGN", "PAD", "LEAD", "PLCK", "STAB", "FX", "JUNO", "DREAM"};
 static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_BASS, 0, "808 BOOM"}, {BK_BASS, 0, "808 DIRTY"}, {BK_BASS, 0, "808 SLIDE"}, {BK_BASS, 0, "SUB BASS"},
     {BK_BASS, 0, "PLUGG BASS"}, {BK_BASS, 0, "REESE"}, {BK_BASS, 0, "WOBBLE"}, {BK_BASS, 0, "ACID 303"},
@@ -722,7 +723,7 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_KEYS, 1, "RHODES"}, {BK_KEYS, 1, "DX RHODES"}, {BK_KEYS, 1, "WURLI"}, {BK_KEYS, 1, "M1 PIANO"},
     {BK_KEYS, 1, "AFRO KEYS"}, {BK_KEYS, 4, "GRAND PNO"}, {BK_KEYS, 4, "DUSTY PNO"}, {BK_KEYS, 4, "LOFI KEYS"},
     {BK_KEYS, 2, "SOFT KEYS"}, {BK_KEYS, 1, "CLAV"}, {BK_KEYS, ENGI_FM6, "TINE EP"}, {BK_KEYS, 1, "FM GRAND"},
-    {BK_KEYS, 4, "FELT PIANO"},                                                   /* (mod) */
+    {BK_KEYS, 4, "FELT PIANO"}, {BK_KEYS, 1, "PHASE WURLI"}, {BK_KEYS, 1, "WURLI 70S"},   /* (mod) */
     {BK_ORGAN, 7, "SOUL ORGAN"}, {BK_ORGAN, 7, "GOSPEL"}, {BK_ORGAN, 7, "JAZZ ORGAN"},
     {BK_ORGAN, 7, "DIRTY B3"}, {BK_ORGAN, 7, "HOUSE ORGN"}, {BK_ORGAN, ENGI_FM6, "DRAWBARS"},
     {BK_ORGAN, 6, "ACCORDION"}, {BK_ORGAN, 7, "ROCK ORGAN"}, {BK_ORGAN, 7, "CHAPEL"},
@@ -764,6 +765,12 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_JUNO, 6, "JUNO SUB"}, {BK_JUNO, 6, "JUNO LEAD"}, {BK_JUNO, 6, "JUNO PLUCK"}, {BK_JUNO, 6, "JUNO KEYS"},
     {BK_JUNO, 6, "JUNO ORGAN"}, {BK_JUNO, 6, "JUNO PWM"}, {BK_JUNO, 6, "JUNO HOUSE"}, {BK_JUNO, 6, "JUNO BELL"},
     {BK_JUNO, 6, "JUNO SWEEP"}, {BK_JUNO, 6, "JUNO CHOIR"}, {BK_JUNO, 6, "JUNO ARP"}, {BK_JUNO, 6, "JUNO EP"},
+    /* (mod) DREAM: psych rock, sunny downtempo, hazy tape; one page of 16 */
+    {BK_DREAM, 0, "PSYCH BASS"}, {BK_DREAM, 0, "PHASE SYN"}, {BK_DREAM, 0, "PSYCH LEAD"}, {BK_DREAM, 0, "FLANGE PAD"},
+    {BK_DREAM, 2, "FUZZ KEYS"}, {BK_DREAM, 0, "SUN PLUCK"}, {BK_DREAM, 0, "DUSK PAD"}, {BK_DREAM, 2, "HAZE LEAD"},
+    {BK_DREAM, 0, "WARM ARP"}, {BK_DREAM, 2, "SUN BASS"}, {BK_DREAM, 0, "TAPE PAD"}, {BK_DREAM, 2, "WOW KEYS"},
+    {BK_DREAM, 2, "TAPE BELL"}, {BK_DREAM, 2, "FILM LEAD"}, {BK_DREAM, ENGI_GRAIN, "GHOST PAD"},
+    {BK_DREAM, ENGI_GRAIN, "OLD FILM"},
 #if FELUCCA_SLICE
     {BK_FX, ENGI_SLICE, "BREAK 16"}, {BK_FX, ENGI_SLICE, "CHOP 8"}, {BK_FX, ENGI_SLICE, "REVERSE"},
     {BK_FX, ENGI_SLICE, "USR SLICE"},
@@ -815,11 +822,13 @@ UI_SMALL static const char *base_kind(uint32_t n) { return n < NBANK ? BANK_KIND
 /* SLOOP 2.7: favourites (PRESETS page, KNOB 4): up to 16 sounds at the top of the PRESETS list, kept in the FM-1's
  * settings (project.c, the settings' side record). An entry: a factory sound, its BANK index; a user preset, FAV_USER |
  * its slot (an erased one is left out of the list). Program Change keeps the list without them (pc_poll) */
-#define FAV_N 16u
+#define FAV_N 32u                                    /* (mod: 32, two pages of pads; 16 in the settings' side record) */
+#define SIDE_FAV_N 16u
 #define FAV_NONE 0xFFFFu
 #define FAV_USER 0x8000u
-static uint16_t fav[FAV_N] = {FAV_NONE, FAV_NONE, FAV_NONE, FAV_NONE, FAV_NONE, FAV_NONE, FAV_NONE, FAV_NONE,
-                              FAV_NONE, FAV_NONE, FAV_NONE, FAV_NONE, FAV_NONE, FAV_NONE, FAV_NONE, FAV_NONE};
+#define FAV_NONE8 FAV_NONE, FAV_NONE, FAV_NONE, FAV_NONE, FAV_NONE, FAV_NONE, FAV_NONE, FAV_NONE
+static uint16_t fav[FAV_N] = {FAV_NONE8, FAV_NONE8, FAV_NONE8, FAV_NONE8};
+static void fav_del(uint32_t kits, uint32_t i);
 static uint8_t fav_dirty;                            /* changed since the settings were written */
 static int8_t fav_at = -1;                           /* the favourite the selected track's sound was loaded from */
 UI_SMALL static uint32_t fav_list(uint32_t *b)                /* the favourites as base list indices, in order */
@@ -872,7 +881,7 @@ UI_SMALL static void fav_toggle(int add)                      /* KNOB 4 on the P
         for (i = 0; i < FAV_N && fav[i] != FAV_NONE; i++)
             ;
         if (i == FAV_N) {
-            ui_message("FAVS FULL (16)");
+            ui_message("FAVS FULL (32)");
             return;
         }
         fav[i] = (uint16_t)key;
@@ -882,9 +891,7 @@ UI_SMALL static void fav_toggle(int add)                      /* KNOB 4 on the P
             ;
         if (i == FAV_N)
             return;
-        for (; i + 1u < FAV_N; i++)                  /* (the order kept) */
-            fav[i] = fav[i + 1u];
-        fav[FAV_N - 1u] = FAV_NONE;
+        fav_del(0, i);                               /* (the order kept, the colours with them) */
         fav_at = -1;
         ui_message("FAV REMOVED");
     }
@@ -896,7 +903,53 @@ UI_SMALL static void fav_toggle(int add)                      /* KNOB 4 on the P
  * as the sounds); SEQ REC shows them on the pads (ui_pick.c PF_KITS) */
 #define KFAV_NONE 0xFFu
 static uint8_t kfav[FAV_N] = {KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE,
+                              KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE,
+                              KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE,
                               KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE};
+/* (mod) each favourite's pad colour (drums.c KL_RGB, 0: its kind's own), kitlay.fcol (sounds) / kcol (kits), a nibble a
+ * favourite; they move with the favourite (FAVS page) */
+static uint32_t fav_col(uint32_t kits, uint32_t i)
+{
+    const uint8_t *a = kits ? kitlay.kcol : kitlay.fcol;
+    uint32_t c = (uint32_t)(a[(i >> 1) & 15u] >> ((i & 1u) * 4u)) & 15u;
+    return c < KL_NCOL ? c : 0u;
+}
+static void fav_set_col(uint32_t kits, uint32_t i, uint32_t c)
+{
+    uint8_t *a = kits ? kitlay.kcol : kitlay.fcol;
+    uint32_t sh = (i & 1u) * 4u;
+    a[(i >> 1) & 15u] = (uint8_t)((a[(i >> 1) & 15u] & ~(15u << sh)) | ((c < KL_NCOL ? c : 0u) << sh));
+}
+static uint32_t fav_n(uint32_t kits)                  /* the favourites set (kits: the drum kits), the first FAV_N */
+{
+    uint32_t i;
+    for (i = 0; i < FAV_N && (kits ? kfav[i] != KFAV_NONE : fav[i] != FAV_NONE); i++)
+        ;
+    return i;
+}
+static void fav_swap(uint32_t kits, uint32_t a, uint32_t b)   /* entries a and b change places, with their colours */
+{
+    uint32_t ca = fav_col(kits, a), cb = fav_col(kits, b);
+    if (kits) {
+        uint8_t t = kfav[a];
+        kfav[a] = kfav[b], kfav[b] = t;
+    } else {
+        uint16_t t = fav[a];
+        fav[a] = fav[b], fav[b] = t;
+    }
+    fav_set_col(kits, a, cb);
+    fav_set_col(kits, b, ca);
+}
+static void fav_del(uint32_t kits, uint32_t i)        /* entry i out, the ones after it move up */
+{
+    for (; i + 1u < FAV_N; i++)
+        fav_swap(kits, i, i + 1u);
+    if (kits)
+        kfav[FAV_N - 1u] = KFAV_NONE;
+    else
+        fav[FAV_N - 1u] = FAV_NONE;
+    fav_set_col(kits, FAV_N - 1u, 0);
+}
 UI_SMALL static uint32_t kfav_list(uint8_t *b)                /* the favourite kits, in order (kits that exist) */
 {
     uint32_t i, n = 0;
@@ -924,7 +977,7 @@ UI_SMALL static void kfav_toggle(int add)                     /* KNOB 4 on the P
         for (i = 0; i < FAV_N && kfav[i] < DRUM_KITS; i++)
             ;
         if (i == FAV_N) {
-            ui_message("FAV KITS FULL (16)");
+            ui_message("FAV KITS FULL (32)");
             return;
         }
         kfav[i] = (uint8_t)kit;
@@ -934,12 +987,137 @@ UI_SMALL static void kfav_toggle(int add)                     /* KNOB 4 on the P
             ;
         if (i == FAV_N)
             return;
-        for (; i + 1u < FAV_N; i++)                  /* (the order kept) */
-            kfav[i] = kfav[i + 1u];
-        kfav[FAV_N - 1u] = KFAV_NONE;
+        fav_del(1, i);
         ui_message("FAV KIT REMOVED");
     }
     fav_dirty = 1;
+    ui.force = 1;
+}
+/* (mod) the FAVS page (SAVE, after PRESETS): the favourite sounds (a synth track selected) or kits (the drum track).
+ * KNOB 1 picks one, KNOB 2 moves it (a detent a place, it swaps with its neighbour), KNOB 3 its pad colour, KNOB 4 twice
+ * (within 1.5 s) removes it */
+static uint8_t favs_sel;
+static uint32_t favs_rm_t;                            /* REMOVE armed at (ms) */
+static uint8_t favs_rm;                               /* REMOVE armed */
+UI_SMALL static void favs_knob(uint32_t slot, int32_t steps)
+{
+    uint32_t kits = is_drum(TSEL), n = fav_n(kits), i;
+    if (!n) {
+        ui_message(kits ? "NO FAV KITS YET" : "NO FAVS YET");
+        return;
+    }
+    if (favs_sel >= n)
+        favs_sel = (uint8_t)(n - 1u);
+    if (slot == 0u) {
+        favs_sel = (uint8_t)clamp((int32_t)favs_sel + steps, 0, (int32_t)n - 1);
+    } else if (slot == 1u) {                          /* MOVE: one place a detent, the way the knob turns */
+        int32_t k, d = steps > 0 ? 1 : -1;
+        for (k = steps < 0 ? -steps : steps; k > 0; k--) {
+            int32_t to = (int32_t)favs_sel + d;
+            if (to < 0 || to >= (int32_t)n)
+                break;
+            fav_swap(kits, favs_sel, (uint32_t)to);
+            favs_sel = (uint8_t)to;
+        }
+        fav_at = -1;
+        fav_dirty = 1;
+    } else if (slot == 2u) {
+        fav_set_col(kits, favs_sel, (uint32_t)clamp((int32_t)fav_col(kits, favs_sel) + steps, 0, (int32_t)KL_NCOL - 1));
+        kitlay_dirty = 1;
+        fav_dirty = 1;
+    } else if (steps > 0) {                           /* REMOVE: armed, then done */
+        if (favs_rm && fm1_ms - favs_rm_t < 1500u) {
+            fav_del(kits, favs_sel);
+            if (favs_sel && favs_sel >= fav_n(kits))
+                favs_sel--;
+            favs_rm = 0;
+            fav_at = -1;
+            fav_dirty = 1;
+            ui_message(kits ? "FAV KIT REMOVED" : "FAV REMOVED");
+        } else {
+            favs_rm = 1;
+            favs_rm_t = fm1_ms;
+            ui_message("REMOVE: AGAIN");
+        }
+    }
+    (void)i;
+    ui.force = 1;
+}
+UI_SMALL static void favs_name(uint32_t kits, uint32_t i, char *b)   /* 13 bytes: favourite i's name */
+{
+    if (kits) {
+        str_cpy(b, kfav[i] < DRUM_KITS ? DRUM_KIT_NAMES[kfav[i]] : "--", 13);
+    } else if (fav[i] & FAV_USER) {
+        if (up_used(fav[i] & 0xFFu))
+            up_name(fav[i] & 0xFFu, b);
+        else
+            str_cpy(b, "(ERASED)", 13);
+    } else if (fav[i] < NBANK) {
+        uint32_t k, e = base_at(fav[i], &k);
+        str_cpy(b, ENGINES[e]->presets[k].name, 13);
+    } else {
+        str_cpy(b, "--", 13);
+    }
+}
+/* (mod) FADER BANK held: the selected track's sound, as edited, kept in the favourite it was loaded from. The favourite
+ * becomes a user preset of its own (the slot it already had, or a free one), under the sound's name; picked again, it
+ * plays the edited sound. Not while playing (a flash erase stops the audio ~50 ms) */
+UI_SMALL static void fav_save_edit(void)
+{
+    uint32_t b[FAV_N], nf = fav_list(b), i, cnt = 0, idx = FAV_N, slot = UP_SLOTS, k;
+    char nm[13];
+    if (is_drum(TSEL)) {
+        ui_message("DRUM TRACK: NO SOUND");
+        return;
+    }
+    if (fav_at < 0 || (uint32_t)fav_at >= nf) {
+        ui_message("PICK A FAV FIRST");
+        return;
+    }
+    if (song.playing || transport_req) {
+        ui_message("STOP BEFORE SAVE");
+        return;
+    }
+    for (i = 0; i < FAV_N && idx == FAV_N; i++) {     /* the fav[] entry the fav_at-th listed one is */
+        uint32_t f = fav[i];
+        if (f == FAV_NONE || ((f & FAV_USER) ? !up_used(f & 0xFFu) : f >= NBANK))
+            continue;
+        if (cnt++ == (uint32_t)fav_at)
+            idx = i;
+    }
+    if (idx == FAV_N)
+        return;
+    if (fav[idx] & FAV_USER) {
+        slot = fav[idx] & 0xFFu;                      /* its own slot: over it */
+    } else {
+        for (k = 0; k < UP_SLOTS && slot == UP_SLOTS; k++) {   /* a free slot no favourite points to */
+            uint32_t j, taken = up_used(k);
+            for (j = 0; j < FAV_N && !taken; j++)
+                taken = fav[j] == (FAV_USER | k);
+            if (!taken)
+                slot = k;
+        }
+        if (slot == UP_SLOTS) {
+            ui_message("NO FREE USER SLOT");
+            return;
+        }
+    }
+    {
+        uint32_t e = base_at(b[fav_at], &k);
+        if (e == NENGINES)
+            up_name(k, nm);
+        else
+            str_cpy(nm, ENGINES[e]->presets[k].name, 13);
+    }
+    if (up_store(slot, nm)) {
+        ui_message("SAVE ERROR");
+        return;
+    }
+    fav[idx] = (uint16_t)(FAV_USER | slot);
+    TSEL->user = (uint8_t)(slot + 1u);                /* (the sound is that user preset now) */
+    up_gen++;
+    fav_dirty = 1;
+    ui_say("FAV SAVED ", nm);
     ui.force = 1;
 }
 /* (2.7) the settings' side record: the theme (40 bytes, zero: none), then the favourites (ui.c fav) with a magic and a
@@ -950,10 +1128,10 @@ UI_SMALL static void kfav_toggle(int add)                     /* KNOB 4 on the P
 typedef struct {
     theme_t th;
     uint32_t fmagic;
-    uint16_t fav[FAV_N];
+    uint16_t fav[SIDE_FAV_N];                       /* (mod: the first 16; all 32 in project.c kitlay) */
     uint32_t fcrc;
     uint32_t kmagic;
-    uint8_t kfav[FAV_N];
+    uint8_t kfav[SIDE_FAV_N];
     uint32_t kcrc;
 } side_rec_t;
 UI_SMALL static void side_fill(side_rec_t *r)                /* what the settings' side record holds now */
@@ -962,10 +1140,10 @@ UI_SMALL static void side_fill(side_rec_t *r)                /* what the setting
     if (theme_valid)
         r->th = theme;
     r->fmagic = FAVS_MAGIC;
-    memcpy(r->fav, fav, sizeof fav);
+    memcpy(r->fav, fav, sizeof r->fav);
     r->fcrc = st_crc32(&r->fmagic, 4u + sizeof r->fav);
     r->kmagic = KFAVS_MAGIC;
-    memcpy(r->kfav, kfav, sizeof kfav);
+    memcpy(r->kfav, kfav, sizeof r->kfav);
     r->kcrc = st_crc32(&r->kmagic, 4u + sizeof r->kfav);
 }
 UI_SMALL static void side_take(side_rec_t *r)                /* a side record read back: what checks out (theme, favourites) */
@@ -975,9 +1153,9 @@ UI_SMALL static void side_take(side_rec_t *r)                /* a side record re
         theme_valid = 1;
     }
     if (r->fmagic == FAVS_MAGIC && r->fcrc == st_crc32(&r->fmagic, 4u + sizeof r->fav))
-        memcpy(fav, r->fav, sizeof fav);
+        memcpy(fav, r->fav, sizeof r->fav);
     if (r->kmagic == KFAVS_MAGIC && r->kcrc == st_crc32(&r->kmagic, 4u + sizeof r->kfav))
-        memcpy(kfav, r->kfav, sizeof kfav);
+        memcpy(kfav, r->kfav, sizeof r->kfav);
 }
 /* the PRESETS list: the favourites, then every factory sound by kind, then the user presets */
 UI_SMALL static uint32_t preset_pos(uint32_t *total)

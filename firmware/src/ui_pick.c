@@ -5,12 +5,12 @@
  * (as PRESETS does) and plays a short preview; < > step the pages. KNOB BANK pins it open; a PRESETS
  * turn opens it for PICK_MS. Pad hits never reach the notes while it is up (smk_input.h smk_pad_pick). */
 #define PICK_MS 1500u
-enum { PK_JUNO = 8, PK_USER = 9, PK_KITS = 10, PK_FAVS = 11, PK_FKITS = 12, PK_N = 13 };
-static const char *const PICK_KIND[PK_N] = {"BASS", "KEYS", "ORGN", "PAD", "LEAD", "PLCK", "STAB", "FX", "JUNO", "USER",
-                                            "KITS", "FAV SOUNDS", "FAV KITS"};
+enum { PK_JUNO = 8, PK_DREAM = 9, PK_USER = 10, PK_KITS = 11, PK_FAVS = 12, PK_FKITS = 13, PK_N = 14 };
+static const char *const PICK_KIND[PK_N] = {"BASS", "KEYS", "ORGN", "PAD", "LEAD", "PLCK", "STAB", "FX", "JUNO", "DREAM",
+                                            "USER", "KITS", "FAV SOUNDS", "FAV KITS"};
 static const uint8_t PICK_RGB[PK_N][3] = {         /* a colour a kind (pads and screen) */
     {255, 40, 40},  {255, 140, 0},  {255, 220, 0}, {40, 220, 80},  {0, 200, 255},
-    {60, 80, 255},  {170, 60, 255}, {255, 60, 170}, {255, 120, 90}, {220, 210, 170}, {255, 98, 26},
+    {60, 80, 255},  {170, 60, 255}, {255, 60, 170}, {255, 120, 90}, {120, 170, 255}, {220, 210, 170}, {255, 98, 26},
     {0, 220, 200},  {255, 170, 40}};
 /* (mod) the favourites on the pads, on the HOME screen: > shows the 16 favourite sounds (PF_SOUNDS), < the 16
  * favourite drum kits (PF_KITS) (ui_input.c). A pad loads it, and the pads go back to playing (pick_close).
@@ -242,8 +242,14 @@ static void pick_select(uint32_t w)                /* white key / cell w (0..15)
  * arrow is pressed again, or HOME (PATCH). None yet: a message how to add them */
 static void pick_fav_open(uint32_t mode)
 {
-    if (pick_shown() && pick_fav == mode) {        /* tapped again: closed */
-        pick_close();
+    if (pick_shown() && pick_fav == mode) {        /* pressed again: the next page (1 -> 2 -> 1); one page: closed */
+        pick_pg_t pg;
+        uint32_t np = pick_info(&pg);
+        if (np > 1u)
+            pick_page = (uint16_t)((pick_page + 1u) % np);
+        else
+            pick_close();
+        pick_t = fm1_ms;
         ui.force = 1;
         return;
     }
@@ -258,10 +264,18 @@ static void pick_fav_open(uint32_t mode)
         return;
     }
     pick_pin = 1;
-    pick_home();
+    pick_page = 0;                                 /* (always page 1 first) */
+    pick_sel = song.sel;
     ui.force = 1;
 }
 
+/* (mod) a favourite's own colour (FAVS page), else its page's: RGB of list entry n */
+static const uint8_t *pick_rgb_of(uint32_t kind, uint32_t n)
+{
+    if (pick_fav && fav_col(pick_fav == PF_KITS, n))
+        return KL_RGB[fav_col(pick_fav == PF_KITS, n)];
+    return PICK_RGB[kind % PK_N];
+}
 static uint16_t pick_col(uint32_t kind, uint32_t sh)   /* the kind's colour, >> sh */
 {
     const uint8_t *c = PICK_RGB[kind % PK_N];
@@ -282,8 +296,10 @@ static void pick_leds(void)                         /* the current sound white, 
             padled_set(p, 0, 0, 0);
         else if (pg.first + w == cur)
             padled_set(p, 150, 150, 150);
-        else
+        else {
+            c = pick_rgb_of(pg.kind, pg.first + w);   /* (mod: a favourite's own colour) */
             padled_set(p, (uint8_t)(c[0] >> 2), (uint8_t)(c[1] >> 2), (uint8_t)(c[2] >> 2));
+        }
     }
 }
 #endif
@@ -327,7 +343,11 @@ static void pick_draw(void)
             int32_t x = (int32_t)(w & 7u) * 30, sel = pg.first + w == cur;
             pick_name(pg.first + w, nm);
             pick_abbr(nm, l1, l2);
-            cv_rect(x + 1, y0, 28, 78, sel ? C_WHITE : kc);   /* filled like a button: the kind's colour, the current one white */
+            {
+                const uint8_t *rc = pick_rgb_of(pg.kind, pg.first + w);
+                cv_rect(x + 1, y0, 28, 78, sel ? C_WHITE : pick_fav ? RGB(rc[0], rc[1], rc[2]) : kc);   /* filled like a
+                                                     * button: the kind's colour (a favourite's own), the current one white */
+            }
             cv_text(x + 15 - text_w(&FONT_S, l1) / 2, y0 + 20, &FONT_S, l1, C_BLACK);
             cv_text(x + 15 - text_w(&FONT_S, l2) / 2, y0 + 42, &FONT_S, l2, C_BLACK);
         }

@@ -939,18 +939,31 @@ static void smkset_boot(void)                      /* after the settings (persis
 static void kitlay_boot(void)
 {
     kitlay_t k;
+    kitlay_v1_t k1;
     if (st_load(OBJ_KITLAY, &k, sizeof k) == (int)sizeof k && k.magic == KITLAY_MAGIC &&
-        k.crc == st_crc32(&k, sizeof k - 4u) && kl_valid(&k))
+        k.crc == st_crc32(&k, sizeof k - 4u) && kl_valid(&k)) {
         kitlay = k;
-    else
-        memset(&kitlay, 0, sizeof kitlay);
+        memcpy(fav, k.fav, sizeof fav);            /* (all 32: over the side record's first 16) */
+        memcpy(kfav, k.kfav, sizeof kfav);
+    } else if (memset(&kitlay, 0, sizeof kitlay), st_load(OBJ_KITLAY, &k1, sizeof k1) == (int)sizeof k1 &&
+               k1.magic == KITLAY_MAGIC_V1 && k1.crc == st_crc32(&k1, sizeof k1 - 4u)) {
+        memcpy(kitlay.col, k1.col, sizeof k1.col); /* (LAY1: the layouts and pans kept, the favourites from the side
+                                                    * record, LAY2 at the next save) */
+        memcpy(kitlay.map, k1.map, sizeof k1.map);
+        memcpy(kitlay.rvpan, k1.rvpan, sizeof k1.rvpan);
+        kitlay.dlypan = k1.dlypan, kitlay.chopan = k1.chopan;
+        if (!kl_valid(&kitlay))
+            memset(&kitlay, 0, sizeof kitlay);
+    }
     kitlay_dirty = 0;
 }
 static void kitlay_save(void)
 {
-    if (!kitlay_dirty)
+    if (!kitlay_dirty && !fav_dirty)
         return;
     kitlay.magic = KITLAY_MAGIC;
+    memcpy(kitlay.fav, fav, sizeof kitlay.fav);
+    memcpy(kitlay.kfav, kfav, sizeof kitlay.kfav);
     kitlay.crc = st_crc32(&kitlay, sizeof kitlay - 4u);
     if (st_save(OBJ_KITLAY, &kitlay, sizeof kitlay) == 0)
         kitlay_dirty = 0;

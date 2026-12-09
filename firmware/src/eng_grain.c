@@ -447,6 +447,11 @@ static const preset_t GRAIN_PRESETS[] = {
     {"DRONE", {3, 50, 115, 80, -12, 20, 20, 50}, {90, 100, 127, 100}, 0, 0, FX(0, 30, 15, 70)},
     {"PNO FREEZE", {0, 40, 127, 127, 0, 5, 0, 100}, {80, 100, 127, 100}, 0, 0, FX(0, 30, 20, 75)},
     {"HORN CLOUD", {3, 30, 100, 90, 0, 30, 15, 90}, {70, 100, 120, 95}, 0, 0, FX(0, 40, 20, 70)},
+    /* (mod) the DREAM page: a hazy strings cloud with a slow tape wobble, a dusty flute choir */
+    {"GHOST PAD", {4, 35, 110, 88, 0, 35, 18, 70}, {80, 100, 120, 100}, 0, 0, FX(0, 40, 20, 75),
+     XP(P_LD_PIT + 1, 1, P_LRATE + 1, 16)},
+    {"OLD FILM", {5, 40, 104, 80, -12, 25, 20, 60}, {60, 100, 120, 95}, 0, 0, FX(0, 30, 20, 70),
+     XP(P_LD_PIT + 1, 1, P_LRATE + 1, 22, P_ITYPE + 1, 5, P_IA + 1, 96, P_IB + 1, 96)},
 };
 
 static const engine_t ENG_GRAIN = {

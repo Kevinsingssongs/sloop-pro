@@ -180,6 +180,17 @@ static const preset_t PHASE_PRESETS[] = {
     {"CZ LEAD", {0, 0, 70, 60, 6, 0, 0, 0}, {2, 70, 110, 30}, 0, 1, FX(0, 10, 25, 25), XP(P_GLIDE + 1, 30)},
     {"CZ PAD", {1, 4, 45, 30, 14, 0, 0, 0}, {70, 90, 115, 85}, 0, 0, FX(0, 50, 20, 60)},
     {"CZ RESO", {6, 0, 80, 90, 0, 0, 0, 0}, {0, 70, 60, 40}, 0, 0, FX(0, 10, 25, 30)},
+    /* (mod) the DREAM page (eng_analog.c) */
+    {"FUZZ KEYS", {3, 0, 50, 70, 0, 0, 0, 0}, {0, 80, 40, 40}, 0, 0, FX(0, 20, 14, 20), XP(P_ITYPE + 1, 4, P_IA + 1, 50, P_IB + 1, 80)},
+    {"HAZE LEAD", {0, 0, 40, 50, 6, 0, 30, 0}, {6, 70, 110, 40}, 0, 1, FX(0, 30, 40, 40),
+     XP(P_GLIDE + 1, 36, P_LD_PIT + 1, 1, P_LRATE + 1, 80, P_LFADE + 1, 60)},
+    {"SUN BASS", {5, 0, 30, 60, 0, 0, 60, 0}, {0, 60, 70, 24}, 0, 1, FX(0, 0, 0, 6), XP(P_TRANS + 1, -24, P_GLIDE + 1, 20)},
+    {"WOW KEYS", {3, 0, 36, 60, 4, 0, 0, 0}, {0, 90, 30, 55}, 0, 0, FX(0, 30, 10, 40),
+     XP(P_LD_PIT + 1, 1, P_LRATE + 1, 24, P_ITYPE + 1, 5, P_IA + 1, 96, P_IB + 1, 100)},
+    {"TAPE BELL", {6, 0, 50, 80, 0, 0, 0, 0}, {0, 80, 20, 60}, 0, 0, FX(0, 30, 30, 50),
+     XP(P_LD_PIT + 1, 1, P_LRATE + 1, 20, P_ITYPE + 1, 5, P_IA + 1, 100, P_IB + 1, 100)},
+    {"FILM LEAD", {1, 0, 20, 30, 0, 0, 0, 0}, {8, 70, 110, 50}, 0, 1, FX(0, 20, 30, 50),
+     XP(P_LD_PIT + 1, 2, P_LRATE + 1, 30, P_GLIDE + 1, 30, P_ITYPE + 1, 5, P_IA + 1, 92, P_IB + 1, 104)},
 };
 
 /* (after Clipper 1.2) UNISON (voice.c unison_spread): line 1, line 2 (DTN cents up) and the sub (an octave

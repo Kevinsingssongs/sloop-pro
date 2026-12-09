@@ -303,7 +303,17 @@ UI_SMALL static void ui_leds(void)
     smk_pad_piano = ui.layer == LY_SCALE;          /* SCALE held: the pads are a little piano (smk_input.h) */
     smk_pad_level = (uint8_t)padt_lvl();           /* LIGHTS > PAD THRESHOLD (ui_menu.c) */
     fm1_led[SMK_BTN_FADER_BANK] = fb_shown();      /* FADER BANK lit while its screen is up (one bank screen at a time) */
-    fm1_led[SMK_BTN_KNOB_BANK] = pick_pin || ms_pending(&pick_k4_until);   /* KNOB BANK: picker pinned, PRESETS turning */
+    {   /* (mod) KNOB BANK (tap tempo): lit the first quarter of each beat at the tempo, as a tap-tempo button blinks */
+        static uint32_t bt_last, bt_acc;
+        uint32_t dt = fm1_ms - bt_last;
+        bt_last = fm1_ms;
+        bt_acc += (dt > 1000u ? 1000u : dt) * (uint32_t)song.g[G_BPM];
+        while (bt_acc >= 60000u)
+            bt_acc -= 60000u;
+        if (ui.tap_n && fm1_ms - ui.tap_ms[(ui.tap_n - 1u) & 3u] < 40u)
+            bt_acc = 0;                                 /* (a tap: the beat starts there) */
+        fm1_led[SMK_BTN_KNOB_BANK] = bt_acc < 15000u;
+    }
     smk_pad_pick = (uint16_t)(pick_shown() ? 0xFFFFu : 0u);   /* (these pads: no notes) */
     smk_pad_grid = (uint8_t)padgrid_on();          /* (steps and tiles: reading order) */
     smk_pad_drums = (uint8_t)(!pad_steps && ui.layer == LY_PLAY && !smk_pad_grid);   /* the pads: DRUM KIT, NOTES (neither: */
@@ -738,6 +748,10 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
         } else if (slot == 3u) {                            /* KNOB 4 FAV: right adds the kit, left removes it */
             kfav_toggle(steps > 0);
         }
+        return;
+    }
+    if (pg->graph == GR_FAVS) {                           /* (mod) FAVS: the favourites' order, colours */
+        favs_knob(slot, steps);
         return;
     }
     if (pg->graph == GR_USER) {                           /* KNOB 1 slot; LOAD / ERASE / SAVE: GO buttons */
@@ -1327,6 +1341,10 @@ UI_SMALL static void remote_poll(void)
     fm1_remote_btn = m;
 }
 
+#if BOARD_SMK37
+static uint8_t fbk_down;                                        /* (mod) FADER BANK down, not acted on yet */
+static uint32_t fbk_t0;
+#endif
 UI_SMALL static void ui_input(void)
 {
     uint32_t pressed = fm1_input_edges(0), notes = fm1_input_note_edges(), now = fm1_ticks(), id, b, k;
@@ -1366,6 +1384,7 @@ UI_SMALL static void ui_input(void)
         uint32_t kb = 1u << SMK_BTN_KNOB_BANK, fbk = 1u << SMK_BTN_FADER_BANK;
         if ((pressed & (kb | fbk)) && (fm1_in.buttons & (kb | fbk)) == (kb | fbk)) {
             pressed &= ~(kb | fbk);
+            fbk_down = 0;                                       /* (mod: no FADER BANK tap or hold after it) */
             if (fm1_ms - pd_t >= 180u) {
                 pd_t = fm1_ms;
                 pad_steps = (uint8_t)((pad_steps + 1u) % 3u);
@@ -1380,9 +1399,18 @@ UI_SMALL static void ui_input(void)
             pd_fbank = smk_fbank;
         }
     }
-    if (pressed & 1u << SMK_BTN_FADER_BANK) {                   /* FADER BANK: its screen; pressed again the next bank */
+    if (pressed & 1u << SMK_BTN_FADER_BANK) {                   /* (mod) FADER BANK: acts when let go (a tap: its screen,
+                                                                 * pressed again the next bank) or held 0.6 s (the sound,
+                                                                 * as edited, into its favourite: ui.c fav_save_edit) */
+        fbk_down = 1;
+        fbk_t0 = fm1_ms;
+    } else if (fbk_down && !(fm1_in.buttons & 1u << SMK_BTN_FADER_BANK)) {
+        fbk_down = 0;
         pick_close();                                           /* (the pad picker goes: one screen at a time) */
         fb_set(smk_fbank + (fb_shown() ? 1u : 0u));
+    } else if (fbk_down && fm1_ms - fbk_t0 >= 600u) {
+        fbk_down = 0;
+        fav_save_edit();
     }
     fb_expire();                                                /* (it closes by itself) */
     if (fb_shown()) {                                           /* SELECT (K2, or K6) turns the bank there */

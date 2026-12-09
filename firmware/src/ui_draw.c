@@ -439,7 +439,8 @@ UI_SMALL static uint32_t graph_signature(void)
     h ^= (uint32_t)TSEL->preset * 7u + (uint32_t)song.g[G_SLOT] * 13u + TSEL->user * 257u + up_gen * 7919u + ui.uslot * 104729u;
     {   /* (2.7) the favourites: the PRESETS list and its FAV column */
         uint32_t q;
-        for (q = 0; q < FAV_N; q++) h = h * 31u + fav[q];
+        for (q = 0; q < FAV_N; q++) h = h * 31u + fav[q] + kfav[q] * 7u + fav_col(0, q) * 13u + fav_col(1, q) * 17u;
+        h = h * 31u + favs_sel + favs_rm * 3u;   /* (mod) the FAVS page */
     }
     if (pg->graph == GR_SLCR && t->p[P_SLCR])        /* the SLICER's step playing */
         h ^= (sl[song.sel].idx + 1u) * 2654435761u;
@@ -490,6 +491,35 @@ UI_SMALL static void graph_browse(void)
         if (sel)
             cv_rect(4, y + 6, 3, 3, C_WHITE);
         cv_text(14, y, &FONT_S, tag, sel ? C_GRAY : C_DIM);
+        cv_text(54, y, &FONT_S, nm, sel ? C_WHITE : C_GRAY);
+    }
+}
+
+/* (mod) the FAVS page: the favourites around the one picked, each with its number and pad colour */
+UI_SMALL static void graph_favs(void)
+{
+    uint32_t kits = is_drum(TSEL), n = fav_n(kits);
+    int32_t row, first;
+    if (!n) {
+        cv_text(14, 40, &FONT_S, kits ? "NO FAV KITS YET:" : "NO FAVS YET:", C_GRAY);
+        cv_text(14, 58, &FONT_S, "PRESETS PAGE, KNOB 4", C_DIM);
+        return;
+    }
+    if (favs_sel >= n)
+        favs_sel = (uint8_t)(n - 1u);
+    first = clamp((int32_t)favs_sel - 3, 0, (int32_t)n > 7 ? (int32_t)n - 7 : 0);
+    for (row = 0; row < 7 && first + row < (int32_t)n; row++) {
+        uint32_t i = (uint32_t)(first + row), c = fav_col(kits, i);
+        int32_t y = 4 + row * 17;
+        int sel = i == favs_sel;
+        char tag[4], nm[13];
+        const uint8_t *rgb = KL_RGB[c];
+        fmt_int(tag, (int32_t)i + 1);
+        favs_name(kits, i, nm);
+        if (sel)
+            cv_rect(4, y + 6, 3, 3, C_WHITE);
+        cv_text(14, y, &FONT_S, tag, sel ? C_WHITE : C_GRAY);
+        cv_rect(40, y + 3, 9, 9, c ? RGB(rgb[0], rgb[1], rgb[2]) : C_DIM);
         cv_text(54, y, &FONT_S, nm, sel ? C_WHITE : C_GRAY);
     }
 }
@@ -806,6 +836,10 @@ UI_SMALL static void draw_graph(void)
             cv_oy = 0;
             graph_user();
             break;
+        case GR_FAVS:
+            cv_oy = 0;
+            graph_favs();
+            break;
         default:
             if (big_page(pg)) {
                 cv_oy = 0;
@@ -962,6 +996,19 @@ UI_SMALL static void draw_columns(void)
         draw_column(2, "LEN", val, unit, VAL(2u), RATIO(&TP[P_SLEN], t->p[P_SLEN]), ICON_AUTO);
         param_format(&TP[P_PAN], t->p[P_PAN], val, &unit);
         draw_column(3, "PAN", val, unit, VAL(3u), RATIO(&TP[P_PAN], t->p[P_PAN]), param_icon(&TP[P_PAN], t->p[P_PAN]));
+        return;
+    }
+    if (cur_page()->graph == GR_FAVS) {                 /* (mod) FAVS: FAV n/N, MOVE, COLOR, REMOVE */
+        uint32_t kits = is_drum(TSEL), n = fav_n(kits);
+        char u[8];
+        fmt_int(val, n ? (int32_t)favs_sel + 1 : 0);
+        str_cpy(u, "/", 8);
+        fmt_int(u + 1, (int32_t)n);
+        draw_column(0, kits ? "KIT" : "FAV", val, u, VAL(0u), -1, ICON_NONE);
+        draw_column(1, "MOVE", n ? "<>" : "--", "", n ? VAL(1u) : C_DIM, -1, ICON_NONE);
+        draw_column(2, "COLOR", n ? KL_COLN[fav_col(kits, favs_sel)] : "--", "", n ? VAL(2u) : C_DIM, -1, ICON_NONE);
+        draw_column(3, "REMOVE", favs_rm && fm1_ms - favs_rm_t < 1500u ? "AGAIN" : "--", "", n ? VAL(3u) : C_DIM, -1,
+                    ICON_NONE);
         return;
     }
     if (cur_page()->graph == GR_BROWSE && is_drum(TSEL)) {   /* (mod) the drum track: KIT, FAV (KNOB 4) */

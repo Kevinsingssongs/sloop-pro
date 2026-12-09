@@ -37,9 +37,22 @@ typedef struct {
     int8_t rvpan[NTRK];                        /* each track's reverb, -7 (left) .. 0 (as before) .. +7 (right) */
     int8_t dlypan, chopan;                     /* the delay's and the chorus' return, the same range */
     uint8_t rsv[2];
+    /* (LAY2) the favourites, all 32 of each (ui.c fav, kfav: copied in at a save, out at power-on), their colours */
+    uint16_t fav[32];
+    uint8_t kfav[32];
+    uint8_t fcol[16], kcol[16];                /* a nibble a favourite: KL_RGB index, 0 its kind's own */
     uint32_t crc;
 } kitlay_t;
-#define KITLAY_MAGIC 0x3159414Cu                /* "LAY1" */
+typedef struct {                               /* LAY1, as the first build wrote it (read once, kitlay_boot) */
+    uint32_t magic;
+    uint8_t col[DRUM_KITS][8], map[DRUM_KITS][8];
+    int8_t rvpan[NTRK];
+    int8_t dlypan, chopan;
+    uint8_t rsv[2];
+    uint32_t crc;
+} kitlay_v1_t;
+#define KITLAY_MAGIC_V1 0x3159414Cu             /* "LAY1" */
+#define KITLAY_MAGIC 0x3259414Cu                /* "LAY2" */
 static kitlay_t kitlay;
 static uint8_t kitlay_dirty;                   /* changed since written */
 static volatile uint8_t kl_hit;                /* the last pad hit in DRUM KIT, + 1 (seq.c; 0: none since the UI read it) */
@@ -80,7 +93,7 @@ static void kl_set_lane(uint32_t kit, uint32_t pad, uint32_t lane)   /* pad play
     kl_setnib(kitlay.map[kit % DRUM_KITS], pad & 15u, (lane ^ pad) & 15u);
     kitlay_dirty = 1;
 }
-static void kl_reset(uint32_t kit)
+static void kl_reset_layout(uint32_t kit)
 {
     memset(kitlay.col[kit % DRUM_KITS], 0, 8);
     memset(kitlay.map[kit % DRUM_KITS], 0, 8);

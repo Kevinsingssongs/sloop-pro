@@ -140,6 +140,11 @@ static const preset_t DIGITAL_PRESETS[] = {
     {"TUBE BELL", {4, 6, 1, 13, 50, 90, 0, 0}, {0, 100, 0, 90}, 0, 0, FX(0, 10, 25, 50)},
     {"FM PLUCK", {4, 2, 1, 3, 70, 15, 0, 0}, {0, 78, 0, 54}, 0, 0, FX(0, 10, 28, 30)},
     {"FM GRAND", {4, 1, 2, 12, 60, 40, 10, 0}, {0, 90, 20, 60}, 0, 0, FX(0, 20, 14, 30)},
+    /* (mod) the 70s Wurlitzer through a phaser (a Phase 90 kind of slow sweep): a little bark (DIST), the PHASR INSERT */
+    {"PHASE WURLI", {4, 1, 2, 3, 66, 35, 8, 0}, {0, 76, 34, 46}, 0, 0, FX(16, 10, 10, 22),
+     XP(P_LD_AMP + 1, 8, P_LRATE + 1, 89, P_ITYPE + 1, 6, P_IA + 1, 34, P_IB + 1, 112, P_IC + 1, 78)},
+    {"WURLI 70S", {4, 1, 2, 3, 74, 40, 14, 0}, {0, 74, 30, 44}, 0, 0, FX(30, 6, 12, 20),
+     XP(P_LD_AMP + 1, 12, P_LRATE + 1, 92, P_ITYPE + 1, 6, P_IA + 1, 50, P_IB + 1, 96, P_IC + 1, 64)},
 };
 
 /* (after Clipper 1.2) UNISON (voice.c unison_spread): the four operators moved together by r (Q32) of a turn of

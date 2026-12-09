@@ -156,6 +156,22 @@ static const preset_t ANALOG_PRESETS[] = {
      XP(P_LD_PIT + 1, 1, P_LRATE + 1, 80, P_LFADE + 1, 60, P_GLIDE + 1, 30)},
     {"SAW BASS", {0, 6, 64, 0, 52, 30, 40, 64}, {0, 60, 60, 20}, 30, 1, FX(8, 0, 0, 4), XP(P_TRANS + 1, -24)},
     {"SINE PAD", {3, 10, 64, 4, 90, 0, 0, 32}, {80, 90, 118, 90}, 0, 0, FX(0, 60, 20, 65)},
+    /* (mod) the DREAM page: psych rock (phasers, flangers, a fat saturated bass), sunny downtempo (warm pads, plucks into
+     * the delay), and hazy tape (slow pitch wobble, a light bit crush) */
+    {"PSYCH BASS", {0, 4, 64, 0, 40, 24, 60, 64}, {0, 64, 80, 20}, 30, 1, FX(14, 0, 0, 6),
+     XP(P_TRANS + 1, -24, P_GLIDE + 1, 24, P_ITYPE + 1, 1, P_IA + 1, 72)},
+    {"PHASE SYN", {4, 6, 64, 0, 72, 20, 10, 64}, {4, 80, 100, 40}, 10, 0, FX(0, 40, 22, 30),
+     XP(P_ITYPE + 1, 6, P_IA + 1, 30, P_IB + 1, 112, P_IC + 1, 90)},
+    {"PSYCH LEAD", {1, 0, 0, 0, 80, 30, 20, 64}, {2, 70, 110, 30}, 10, 1, FX(0, 20, 40, 26),
+     XP(P_GLIDE + 1, 40, P_LD_PIT + 1, 1, P_LRATE + 1, 82, P_ITYPE + 1, 7, P_IA + 1, 40, P_IB + 1, 90)},
+    {"FLANGE PAD", {0, 16, 64, 0, 60, 10, 0, 32}, {70, 90, 118, 85}, 0, 0, FX(0, 50, 20, 60),
+     XP(P_ITYPE + 1, 7, P_IA + 1, 20, P_IB + 1, 100, P_IC + 1, 70)},
+    {"SUN PLUCK", {0, 10, 64, 0, 66, 30, 16, 64}, {0, 70, 30, 50}, 34, 0, FX(0, 50, 60, 40),
+     XP(P_ITYPE + 1, 8, P_IA + 1, 40, P_IB + 1, 80)},
+    {"DUSK PAD", {0, 14, 64, 4, 56, 8, 0, 32}, {80, 95, 118, 95}, 6, 0, FX(0, 70, 30, 70), XP(P_LRATE + 1, 20, P_LD_FLT + 1, 12)},
+    {"WARM ARP", {0, 8, 64, 0, 56, 34, 10, 64}, {0, 60, 30, 36}, 40, 0, FX(0, 40, 60, 30), ARP(1, 2, 2, 60)},
+    {"TAPE PAD", {0, 20, 64, 10, 50, 6, 0, 32}, {60, 90, 118, 90}, 0, 0, FX(0, 40, 10, 50),
+     XP(P_LD_PIT + 1, 1, P_LRATE + 1, 18, P_ITYPE + 1, 5, P_IA + 1, 100, P_IB + 1, 96, P_IMIX + 1, 80)},
 };
 
 /* (after Clipper 1.2) UNISON (voice.c unison_spread): both oscillators moved by r (Q32) of a turn of the note,

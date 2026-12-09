@@ -93,9 +93,22 @@ int main(int argc, char **argv)
         TDRUM->p[P_E0] = 5; kfav_toggle(1);
         kfav_toggle(1);
         check(kfav_list(kb) == 3u && kb[0] == 7u && kb[1] == 22u && kb[2] == 5u, "fav kits: added in order, once each");
-        for (i = 0; i < 20u; i++) { TDRUM->p[P_E0] = (int16_t)(i % DRUM_KITS); kfav_toggle(1); }
-        check(kfav_list(kb) == 16u, "fav kits: 16 at most");
-        for (i = 0; i < 20u; i++) { TDRUM->p[P_E0] = (int16_t)(i % DRUM_KITS); kfav_toggle(0); }
+        for (i = 0; i < 40u; i++) { TDRUM->p[P_E0] = (int16_t)(i % DRUM_KITS); kfav_toggle(1); }
+        check(kfav_list(kb) == 32u, "fav kits: 32 at most (mod)");
+        {   /* (mod) 32: two pages; the arrow again: page 2, again: page 1 */
+            track_select(1);
+            pick_fav_open(PF_KITS);
+            np = pick_info(&pg);
+            check(np == 2u && pick_page == 0 && pg.len == 16u, "fav kits: two pages of 16, page 1 first");
+            pick_fav_open(PF_KITS);
+            pick_info(&pg);
+            check(pick_shown() && pick_page == 1 && pg.first == 16u, "the same arrow again: page 2");
+            pick_fav_open(PF_KITS);
+            check(pick_shown() && pick_page == 0, "and again: page 1");
+            pick_close();
+            track_select(TRK_DRUM);
+        }
+        for (i = 0; i < 40u; i++) { TDRUM->p[P_E0] = (int16_t)(i % DRUM_KITS); kfav_toggle(0); }
         TDRUM->p[P_E0] = 7; kfav_toggle(1);
         TDRUM->p[P_E0] = 22; kfav_toggle(1);
         TDRUM->p[P_E0] = 5; kfav_toggle(1);
@@ -158,6 +171,54 @@ int main(int argc, char **argv)
             check(kfav[0] == KFAV_NONE && fav_list(b) == 2u, "an older record: no fav kits, the sound favourites kept");
         }
         for (i = 0; i < FAV_N; i++) { fav[i] = FAV_NONE; kfav[i] = KFAV_NONE; }
+    }
+    {   /* (mod) the FAVS page logic: KNOB 1 picks, KNOB 2 moves (a swap a detent, the colour goes with it), KNOB 3 the
+         * colour, KNOB 4 twice removes; the picker shows each favourite's colour */
+        uint32_t b[FAV_N];
+        for (i = 0; i < FAV_N; i++) { fav[i] = FAV_NONE; kfav[i] = KFAV_NONE; }
+        memset(kitlay.fcol, 0, sizeof kitlay.fcol);
+        track_select(0);
+        fav[0] = 3; fav[1] = 5; fav[2] = 7; fav[3] = 9;
+        favs_sel = 0;
+        favs_knob(2, 3);
+        check(fav_col(0, 0) == 3u && kitlay_dirty, "FAVS: KNOB 3 the colour (yellow)");
+        favs_knob(1, 2);
+        check(fav[0] == 5 && fav[1] == 7 && fav[2] == 3 && favs_sel == 2 && fav_col(0, 2) == 3u && !fav_col(0, 0),
+              "FAVS: KNOB 2 moves it two places, its colour with it");
+        favs_knob(1, -9);
+        check(fav[0] == 3 && favs_sel == 0, "FAVS: back to the top, stops there");
+        favs_knob(3, 1);
+        check(fav[0] == 3 && fav_n(0) == 4u, "FAVS: KNOB 4 once: armed");
+        favs_knob(3, 1);
+        check(fav[0] == 5 && fav_n(0) == 3u && !fav_col(0, 0), "FAVS: KNOB 4 again: removed, the rest move up");
+        fav_set_col(0, 1, 9);
+        pick_fav_open(PF_SOUNDS);
+        {
+            pick_pg_t pg2;
+            pick_info(&pg2);
+            check(pick_rgb_of(pg2.kind, 1) == KL_RGB[9] && pick_rgb_of(pg2.kind, 0) == PICK_RGB[PK_FAVS],
+                  "the picker: a favourite in its own colour, the others its page's");
+        }
+        ui.force = 1; pick_shot("pick-fav-colours");
+        pick_close();
+        (void)fav_list(b);
+        for (i = 0; i < FAV_N; i++) { fav[i] = FAV_NONE; kfav[i] = KFAV_NONE; }
+        memset(kitlay.fcol, 0, sizeof kitlay.fcol);
+    }
+    {   /* (mod) FADER BANK held: the edited sound into the favourite it came from (a free user slot, then that slot) */
+        for (i = 0; i < FAV_N; i++) fav[i] = FAV_NONE;
+        track_select(1);
+        fav[0] = 3; fav[1] = 8;
+        preset_go(1);                              /* (the list: the favourites first) */
+        song.playing = 0;
+        fav_save_edit();
+        check(up_store_k == 2 && fav[1] == (FAV_USER | 2u) && TSEL->user == 3 && fav[0] == 3,
+              "FADER BANK held: the second favourite kept as user slot 3 (the first free), the favourite points there");
+        fav_at = -1;
+        fav_save_edit();
+        check(fav[1] == (FAV_USER | 2u), "not loaded from a favourite: nothing saved (a message)");
+        for (i = 0; i < FAV_N; i++) fav[i] = FAV_NONE;
+        fav_at = -1;
     }
     printf("pick: %s\n", fails ? "FAIL" : "ok");
     return fails != 0;
