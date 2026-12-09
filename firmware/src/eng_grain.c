@@ -436,26 +436,13 @@ static void grain_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
 }
 
 static const preset_t GRAIN_PRESETS[] = {
-    /* name, {SRC, POS, SIZE, DENS, PTCH, SPRD, RAND, TONE}, {A D S R}, fenv, mono.
-     * SRC: the SAMPLE sets (0 PIANO, 2 VIBES, 5 FLUTE...: tools/gen_samples.py CC0_SETS) */
-    {"LOFI CLOUD", {0, 45, 95, 85, 0, 35, 12, 80}, {70, 90, 120, 90}, 0, 0, FX(0, 45, 20, 70)},
-    {"VIBE HAZE", {2, 30, 100, 90, 0, 25, 10, 90}, {50, 100, 120, 95}, 0, 0, FX(0, 40, 25, 75)},
-    {"FLUTE DUST", {5, 50, 108, 72, 0, 10, 10, 85}, {50, 100, 127, 100}, 0, 0, FX(0, 30, 20, 70)},
-    /* SLOOP 2.5: strings as a cloud, a piano shimmer an octave up, a dark horn drone */
-    {"STR CLOUD", {4, 40, 100, 90, 0, 30, 12, 80}, {70, 100, 120, 95}, 0, 0, FX(0, 50, 20, 75)},
-    {"SHIMMER", {0, 30, 90, 95, 12, 40, 15, 110}, {60, 100, 120, 100}, 0, 0, FX(0, 40, 35, 85)},
-    {"DRONE", {3, 50, 115, 80, -12, 20, 20, 50}, {90, 100, 127, 100}, 0, 0, FX(0, 30, 15, 70)},
-    {"PNO FREEZE", {0, 40, 127, 127, 0, 5, 0, 100}, {80, 100, 127, 100}, 0, 0, FX(0, 30, 20, 75)},
-    {"HORN CLOUD", {3, 30, 100, 90, 0, 30, 15, 90}, {70, 100, 120, 95}, 0, 0, FX(0, 40, 20, 70)},
-    /* (mod) the DREAM page: a hazy strings cloud with a slow tape wobble, a dusty flute choir */
-    {"GHOST PAD", {4, 35, 110, 88, 0, 35, 18, 70}, {80, 100, 120, 100}, 0, 0, FX(0, 40, 20, 75),
-     XP(P_LD_PIT + 1, 1, P_LRATE + 1, 16, X_MWF, 1)},
-    {"OLD FILM", {5, 40, 104, 80, -12, 25, 20, 60}, {60, 100, 120, 95}, 0, 0, FX(0, 30, 20, 70),
-     XP(P_LD_PIT + 1, 1, P_LRATE + 1, 22, P_ITYPE + 1, 5, P_IA + 1, 96, P_IB + 1, 96, X_MWF, 1)},
-    {"FOG BANK", {4, 50, 100, 96, 0, 40, 30, 70}, {90, 100, 124, 110}, 0, 0, FX(0, 40, 20, 80),
-     XP(P_LD_PIT + 1, 1, P_LRATE + 1, 12, X_MWF, 1)},
-    {"MEMORY", {5, 30, 110, 70, 12, 30, 14, 60}, {60, 100, 120, 95}, 0, 0, FX(0, 30, 24, 70),
-     XP(P_LD_PIT + 1, 2, P_LRATE + 1, 18, P_ITYPE + 1, 5, P_IA + 1, 98, P_IB + 1, 98, X_MWF, 1)},
+    /* (mod) Kevin's library (the factory sounds are gone): tools in /tmp/lib/build.py's order */
+    {"VIBES HAZE", {1, 30, 90, 90, 0, 30, 20, 80}, {20, 100, 120, 90}, 0, 0, FX(0, 40, 30, 70), XP(P_LD_PIT + 1, 1, P_LRATE + 1, 14, X_MWF, 1)},
+    {"GHOST PAD", {2, 35, 110, 88, 0, 35, 18, 70}, {80, 100, 120, 100}, 0, 0, FX(0, 40, 20, 75), XP(P_LD_PIT + 1, 1, P_LRATE + 1, 16, X_MWF, 1)},
+    {"STARDUST", {1, 40, 90, 100, 12, 50, 30, 80}, {80, 100, 124, 110}, 0, 0, FX(0, 40, 30, 80), XP(P_LD_PIT + 1, 1, P_LRATE + 1, 10, X_MWF, 1)},
+    {"ANGEL FLUT", {3, 50, 110, 90, 12, 40, 16, 70}, {70, 100, 122, 100}, 0, 0, FX(0, 50, 20, 80), XP(X_MWF, 1)},
+    {"GRAIN PULSE", {2, 35, 110, 88, 0, 35, 18, 70}, {40, 100, 120, 90}, 0, 0, FX(0, 30, 40, 60), XP(P_LSYNC + 1, 8, P_LWAVE + 1, 3, P_LD_AMP + 1, 90, P_LPOL + 1, 1)},
+    {"GRAIN GATE", {3, 40, 104, 80, -12, 25, 20, 60}, {40, 100, 120, 95}, 0, 0, FX(0, 30, 30, 60), XP(P_SLCR + 1, 1, P_SLPAT + 1, 4, P_SLRATE + 1, 1)},
 };
 
 static const engine_t ENG_GRAIN = {

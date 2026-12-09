@@ -12,42 +12,70 @@
  * treatments (as before: old projects keep their kit), 5..: the synthesised kits, then (2.4) USR1..USR4:
  * a user sample slot as a kit (the web editor's DRUM KIT: a sound per lane, zone lo..hi = the lane's note),
  * and USR3+4: one kit over the slots USR3 and USR4 (a lane's sound in either) */
-#define DRUM_SAMPLED 5u
-#define DRUM_USR (DRUM_SAMPLED + DS_NBASE)      /* (mod: the synthesised kits before; the ones after are XKITS) */
+/* (mod) Kevin's library: 32 kits after Tame Impala, FKJ and Tycho, the factory kits gone. Kits 0 .. DRUM_SAMPLED - 1
+ * play the GM sample kit (the CC0 acoustic recordings) treated; DRUM_SAMPLED .. DRUM_USR - 1 are synthesised
+ * (gen_drumkits.py); then your kits (USR1..USR4, USR3+4, SYN1..SYN4). LIBKIT: each library kit's treatment */
+#define DRUM_SAMPLED 11u
+#define DRUM_USR (DRUM_SAMPLED + DS_NKITS)
 #define DRUM_PAIR (DRUM_USR + SMP_USER_SLOTS)   /* USR3+4: one kit in two slots (the editor splits it), ~15 s */
 #define DRUM_SYN (DRUM_PAIR + 1u)                /* SLOOP 2.5: SYN1..SYN4, your synthesised kits (drum_synth.c dsu) */
-#define DRUM_XK (DRUM_SYN + DSU_N)                /* (mod) the kits added after SYN4 (old kits keep their numbers) */
-/* (mod) an added kit: the GM sample kit treated (ds 0xFF) or a synthesised kit (DS_KITS[ds]); the sample kit's tuning
- * (the kicks, the rest, semitones), its low-pass (a one-pole, >> lp) and bit depth (the low bits dropped); a lane may
- * play another GM note (map, 0 = its own), and the GHOST lane plays at a third of the velocity (ghost notes) */
+#define DRUM_KITS (DRUM_SYN + DSU_N)
+/* a library kit: the sample kit's tuning (the kicks, the rest: semitones), its low-pass (a one-pole, >> lp), bit depth
+ * (the low bits dropped), drive (into a soft clip, x (1 + drv / 4)) and a shorter body (tight: the level falls a
+ * 2^-tight each 2048 samples); a lane may play another GM note (map, 0 = its own) and the GHOST lane plays at a third
+ * of the velocity (ghost notes; 0xFF none). For the synthesised kits only map and ghost count */
 typedef struct {
-    uint8_t ds;
     int8_t ktune, tune;
-    uint8_t lp, bits, ghost;
+    uint8_t lp, bits, drv, tight, ghost;
     uint8_t map[16];
-} xkit_t;
-#define DRUM_NX 4u
-static const xkit_t XKITS[DRUM_NX] = {
-    /* FOLK: the acoustic kit tuned down and warmer, a tambourine on SHAKER, SNARE 2 the snare as a ghost note */
-    {0xFF, -2, -1, 1, 0, 8, {[8] = 38, [13] = 54}},
-    /* LOFI KIT: the acoustic kit low, dark and 7-bit, SNARE 2 a ghost snare */
-    {0xFF, -3, -2, 1, 9, 8, {[8] = 38, [13] = 82}},
-    /* BRUSHES: synthesised (gen_drumkits.py): slap, swish (SNARE 2), tap (CLAP), felt kick */
-    {DS_NBASE, 0, 0, 0, 0, 0xFF, {0}},
-    /* LOFI HOP: synthesised, SNARE 2 the snare as a ghost note */
-    {DS_NBASE + 1u, 0, 0, 0, 0, 8, {[8] = 38}},
+} libkit_t;
+static const libkit_t LIBKIT[DRUM_SAMPLED + DS_NKITS] = {
+    /* the sample kit: lanes KICK, KICK 2, SNARE, CLAP, HAT, OPEN HAT, PEDAL, RIM, SNARE 2, LOW TOM, HI TOM, CRASH,
+     * RIDE, SHAKER, CONGA, COWBELL; tambourine 54, shaker 82, side stick 37, snare 38 */
+    {-4, -3, 1, 0, 10, 0, 8, {[3] = 54, [8] = 38, [13] = 54}},     /* IMPALA: low, dead, squashed, tambourines */
+    {-2, -2, 0, 0, 6, 1, 8, {[8] = 38, [13] = 82}},                /* CURRENTS: tight, punchy, driven */
+    {-1, -1, 1, 0, 3, 0, 8, {[3] = 54, [8] = 38, [13] = 54}},      /* INNERSPK: the 60s, warm, a tambourine */
+    {1, 1, 0, 0, 2, 1, 8, {[8] = 37, [13] = 82}},                  /* FKJ LIVE: crisp, SNARE 2 a ghosted side stick */
+    {0, 0, 0, 0, 4, 2, 8, {[8] = 38, [13] = 82}},                  /* FKJ PCKT: very tight, in the pocket */
+    {-1, -1, 1, 0, 2, 1, 8, {[8] = 38, [13] = 82, [15] = 54}},     /* NEO SOUL: warm and tight, tambourine on COWBELL */
+    {-1, -1, 1, 0, 0, 0, 8, {[8] = 38, [13] = 82}},                /* TYCHO LV: warm, open */
+    {-2, -2, 2, 0, 0, 0, 8, {[8] = 38, [13] = 82}},                /* DIVE KIT: very warm */
+    {-2, -1, 1, 0, 0, 0, 8, {[8] = 38, [13] = 54}},                /* FOLK: warm, a tambourine on SHAKER */
+    {-3, -2, 1, 9, 0, 0, 8, {[8] = 38, [13] = 82}},                /* LOFI KIT: low, dark, 7-bit */
+    {-1, -1, 1, 8, 4, 0, 8, {[8] = 38, [13] = 82}},                /* TAPE KIT: a cassette, a little driven */
+    /* the synthesised kits, in gen_drumkits.py's order (SNARE 2 a ghost of the snare unless it is its own sound) */
+    {0, 0, 0, 0, 0, 0, 8, {[8] = 38}},    /* LONERISM */
+    {0, 0, 0, 0, 0, 0, 8, {[8] = 38}},    /* SLOWRUSH */
+    {0, 0, 0, 0, 0, 0, 0xFF, {0}},        /* GATED TM */
+    {0, 0, 0, 0, 0, 0, 8, {[8] = 38}},    /* PSYCH808 */
+    {0, 0, 0, 0, 0, 0, 8, {[8] = 38}},    /* FKJ BEAT */
+    {0, 0, 0, 0, 0, 0, 0xFF, {0}},        /* FRENCH */
+    {0, 0, 0, 0, 0, 0, 0xFF, {0}},        /* SOULBEAT: SNARE 2 its cross-stick */
+    {0, 0, 0, 0, 0, 0, 8, {[8] = 38}},    /* NEOHOUSE */
+    {0, 0, 0, 0, 0, 0, 8, {[8] = 38}},    /* LOFI HOP */
+    {0, 0, 0, 0, 0, 0, 0xFF, {0}},        /* BRUSHES: SNARE 2 the swish */
+    {0, 0, 0, 0, 0, 0, 8, {[8] = 38}},    /* TYCHO808 */
+    {0, 0, 0, 0, 0, 0, 8, {[8] = 38}},    /* LINNDIVE */
+    {0, 0, 0, 0, 0, 0, 0xFF, {0}},        /* CR78 SUN */
+    {0, 0, 0, 0, 0, 0, 8, {[8] = 38}},    /* AWAKE */
+    {0, 0, 0, 0, 0, 0, 0xFF, {0}},        /* COASTAL */
+    {0, 0, 0, 0, 0, 0, 8, {[8] = 38}},    /* EPOCH */
+    {0, 0, 0, 0, 0, 0, 8, {[8] = 38}},    /* DUSKMACH */
+    {0, 0, 0, 0, 0, 0, 8, {[8] = 38}},    /* BOC HAZE */
+    {0, 0, 0, 0, 0, 0, 0xFF, {0}},        /* VHS BEAT */
+    {0, 0, 0, 0, 0, 0, 8, {[8] = 38}},    /* SUNDAY */
+    {0, 0, 0, 0, 0, 0, 0xFF, {0}},        /* ANALOGRM */
 };
-_Static_assert(DS_NKITS == DS_NBASE + 2u, "(mod) the two synthesised XKITS");
-#define DRUM_KITS (DRUM_XK + DRUM_NX)
-static const char *const DRUM_KIT_NAMES[] = {"ACOUSTIC", "DEEP", "TIGHT", "BRIGHT", "DUST", DS_KIT_NAME_LIST,
+_Static_assert(DS_NKITS == 21u && DRUM_SAMPLED + DS_NKITS == 32u, "(mod) the library: 32 kits");
+static const char *const DRUM_KIT_NAMES[] = {"IMPALA", "CURRENTS", "INNERSPK", "FKJ LIVE", "FKJ PCKT", "NEO SOUL",
+                                             "TYCHO LV", "DIVE KIT", "FOLK", "LOFI KIT", "TAPE KIT", DS_KIT_NAME_LIST,
                                              "USR1", "USR2", "USR3", "USR4", "USR3+4",
-                                             "SYN1", "SYN2", "SYN3", "SYN4",
-                                             "FOLK", "LOFI KIT", "BRUSHES", "LOFI HOP"};
-static const char *const DRUM_KIT_STYLES[] = {"STUDIO", "SOFT", "PUNCHY", "BRIGHT", "DUSTY", DS_KIT_STYLE_LIST,
+                                             "SYN1", "SYN2", "SYN3", "SYN4"};
+static const char *const DRUM_KIT_STYLES[] = {"PSYCH ROCK", "PSYCH POP", "60S PSYCH", "NEO SOUL", "NEO SOUL", "NEO SOUL",
+                                              "TYCHO", "TYCHO", "FOLK", "LOFI HIPHOP", "CASSETTE", DS_KIT_STYLE_LIST,
                                               "YOUR KIT", "YOUR KIT", "YOUR KIT", "YOUR KIT", "BIG KIT",
-                                              "YOUR SYNTH", "YOUR SYNTH", "YOUR SYNTH", "YOUR SYNTH",
-                                              "FOLK", "LOFI HIPHOP", "BRUSH JAZZ", "LOFI HIPHOP"};
-static const xkit_t *xkit_of(uint32_t kit) { return kit >= DRUM_XK && kit < DRUM_KITS ? &XKITS[kit - DRUM_XK] : 0; }
+                                              "YOUR SYNTH", "YOUR SYNTH", "YOUR SYNTH", "YOUR SYNTH"};
+static const libkit_t *libkit_of(uint32_t kit) { return kit < DRUM_USR ? &LIBKIT[kit] : 0; }
 _Static_assert(sizeof(DRUM_KIT_NAMES) / sizeof(DRUM_KIT_NAMES[0]) == DRUM_KITS, "a name per kit");
 static uint32_t drum_kit(void) { return (uint32_t)clamp(TDRUM->p[P_E0], 0, DRUM_KITS - 1); }
 /* (mod) each kit's pad layout: every pad's colour and the sound it plays (pads only; the keys and the steps keep the
@@ -55,6 +83,7 @@ static uint32_t drum_kit(void) { return (uint32_t)clamp(TDRUM->p[P_E0], 0, DRUM_
  * keyboard, kept in their own flash object (project.c kitlay_boot / kitlay_save, SMK-37). A pad's sound is kept as
  * lane ^ pad, a colour as an index (0: the kit's own orange), so all zeros is the layout as it always was */
 #define KL_NCOL 12u
+#define KL_NFAV 128u                           /* (mod) favourites of each kind: eight pages of 16 */
 typedef struct {
     uint32_t magic;
     uint8_t col[DRUM_KITS][8];                 /* 16 nibbles: KL_RGB index */
@@ -62,34 +91,14 @@ typedef struct {
     int8_t rvpan[NTRK];                        /* each track's reverb, -7 (left) .. 0 (as before) .. +7 (right) */
     int8_t dlypan, chopan;                     /* the delay's and the chorus' return, the same range */
     uint8_t rsv[2];
-    /* (LAY2) the favourites, all 32 of each (ui.c fav, kfav: copied in at a save, out at power-on), their colours */
-    uint16_t fav[32];
-    uint8_t kfav[32];
-    uint8_t fcol[16], kcol[16];                /* a nibble a favourite: KL_RGB index, 0 its kind's own */
+    /* (LAY4) the favourites, all KL_NFAV of each (ui.c fav, kfav: copied in at a save, out at power-on), their colours */
+    uint16_t fav[KL_NFAV];
+    uint8_t kfav[KL_NFAV];
+    uint8_t fcol[KL_NFAV / 2u], kcol[KL_NFAV / 2u];   /* a nibble a favourite: KL_RGB index, 0 its kind's own */
     uint32_t crc;
 } kitlay_t;
-typedef struct {                               /* LAY2, before the added kits (read once, kitlay_boot) */
-    uint32_t magic;
-    uint8_t col[DRUM_XK][8], map[DRUM_XK][8];
-    int8_t rvpan[NTRK];
-    int8_t dlypan, chopan;
-    uint8_t rsv[2];
-    uint16_t fav[32];
-    uint8_t kfav[32];
-    uint8_t fcol[16], kcol[16];
-    uint32_t crc;
-} kitlay_v2_t;
-typedef struct {                               /* LAY1, as the first build wrote it (read once, kitlay_boot) */
-    uint32_t magic;
-    uint8_t col[DRUM_XK][8], map[DRUM_XK][8];
-    int8_t rvpan[NTRK];
-    int8_t dlypan, chopan;
-    uint8_t rsv[2];
-    uint32_t crc;
-} kitlay_v1_t;
-#define KITLAY_MAGIC_V1 0x3159414Cu             /* "LAY1" */
-#define KITLAY_MAGIC_V2 0x3259414Cu             /* "LAY2" */
-#define KITLAY_MAGIC 0x3359414Cu                /* "LAY3": (mod) the added kits */
+#define KITLAY_MAGIC 0x3559414Cu                /* "LAY5": (mod) Kevin's library (an older one: everything starts over,
+                                                * its kits and favourites were the factory's) */
 static kitlay_t kitlay;
 static uint8_t kitlay_dirty;                   /* changed since written */
 static volatile uint8_t kl_hit;
@@ -163,7 +172,7 @@ static int kl_valid(const kitlay_t *k)          /* every kit's pads a permutatio
             return 0;
     return k->dlypan >= -7 && k->dlypan <= 7 && k->chopan >= -7 && k->chopan <= 7;
 }
-#define DRUM_DEFAULT_KIT DRUM_SAMPLED   /* power-on: 808 */
+#define DRUM_DEFAULT_KIT 0u             /* (mod) power-on: IMPALA */
 
 static struct {
     voice_t v[NDRUM];
@@ -446,20 +455,15 @@ static void drum_on(uint32_t note, uint32_t vel)
         drums.hits |= (uint16_t)(1u << lane_of_note(note));
     if (note == 35u || note == 36u)
         drums.kick = 1;                             /* (DUCK) */
-    if (kit >= DRUM_XK) {                           /* (mod) an added kit: its lanes' notes, the ghost lane */
-        const xkit_t *x = xkit_of(kit);
-        if (x && !DRUM_CLICK(note)) {
-            uint32_t ln = lane_of_note(note);
-            if (ln == x->ghost)
-                vel = vel / 3u + 1u;
-            if (x->map[ln])
-                note = x->map[ln];
-        }
-        if (x && x->ds != 0xFFu) {
-            drum_synth_on(note, vel, kit, DS_KITS[x->ds % DS_NKITS].s, DS_KITS[x->ds % DS_NKITS].crush, 1);
-            return;
-        }                                           /* (else the GM sample kit, below) */
-    } else if (kit >= DRUM_SYN) {                   /* SYN1..SYN4: your synthesised kit */
+    if (libkit_of(kit) && !DRUM_CLICK(note)) {      /* (mod) a library kit: its lanes' notes, the ghost lane */
+        const libkit_t *x = libkit_of(kit);
+        uint32_t ln = lane_of_note(note);
+        if (ln == x->ghost)
+            vel = vel / 3u + 1u;
+        if (x->map[ln])
+            note = x->map[ln];
+    }
+    if (kit >= DRUM_SYN) {                   /* SYN1..SYN4: your synthesised kit */
         const dsu_kit_t *u = dsu_kit(kit - DRUM_SYN);
         drum_synth_on(note, vel, kit, u->s, u->crush, 1);
         return;
@@ -517,9 +521,7 @@ static void drum_on(uint32_t note, uint32_t vel)
     {
         uint32_t vi = (uint32_t)(v - drums.v);
         uint32_t ln = lane_of_note(v->note), tw = !DRUM_CLICK(v->note);
-        int32_t shift = kit == 1u ? (note <= 36u ? -5 : -2) : kit == 3u ? 2 : kit == 4u ? -1 : 0;
-        if (xkit_of(kit))                           /* (mod) an added kit's tuning */
-            shift = note <= 36u ? xkit_of(kit)->ktune : xkit_of(kit)->tune;
+        int32_t shift = libkit_of(kit) ? (note <= 36u ? libkit_of(kit)->ktune : libkit_of(kit)->tune) : 0;   /* (mod) */
         drums.kit[vi] = (uint8_t)kit;
         drums.synth[vi] = 0;
         drums.filter[vi] = 0;
@@ -597,8 +599,8 @@ static inline void drums_mix(int32_t *ml, int32_t *mr, int32_t *rev, int32_t *dl
         if (!v->active)
             continue;
         drum_pan_gains(v, gl, gr, &vl, &vr);        /* (mod) the sound's own pan */
-        const xkit_t *xk = xkit_of(drums.kit[k]);   /* (mod) an added kit's low-pass and bits */
-        uint32_t xlp = xk ? xk->lp : 0u, xbits = xk ? xk->bits : 0u;
+        const libkit_t *xk = libkit_of(drums.kit[k]);   /* (mod) the library kit's treatment */
+        uint32_t xlp = xk ? xk->lp : 0u, xbits = xk ? xk->bits : 0u, xdrv = xk ? xk->drv : 0u, xt = xk ? xk->tight : 0u;
         g = mulq15(lvl, v->vel * 258);
         g += g * 3 >> 2;                           /* x1.75 (+5 dB): as loud as the synthesised kits */
         for (i = 0; i < n; i++) {
@@ -617,22 +619,19 @@ static inline void drums_mix(int32_t *ml, int32_t *mr, int32_t *rev, int32_t *dl
                 break;
             s = v->s[2] + (((v->s[3] - v->s[2]) * (int32_t)(frac >> 1)) >> 15);
             s = mulq15(s, mulq15(g, 32767 - drums.a0 - (((drums.a1 - drums.a0) * (int32_t)i) >> CTL_LOG2)));
-            if (drums.kit[k] == 1u || drums.kit[k] == 4u) {
-                drums.filter[k] += (s - drums.filter[k]) >> (drums.kit[k] == 1u ? 2 : 1);
-                s = drums.filter[k];
-                if (drums.kit[k] == 4u) s = (s >> 8) * 256;
-            } else if (drums.kit[k] == 2u) {
+            if (xt) {                               /* (mod) a shorter body: the level falls */
                 s = mulq15(s, drums.env[k]);
-                drums.env[k] -= (drums.env[k] >> 11) + 1;
+                drums.env[k] -= (drums.env[k] >> (13u - xt)) + 1;   /* (~93 ms, ~46 ms) */
                 if (drums.env[k] <= 0) v->active = 0;
-            } else if (xlp | xbits) {
-                if (xlp) {
-                    drums.filter[k] += (s - drums.filter[k]) >> xlp;
-                    s = drums.filter[k];
-                }
-                if (xbits)
-                    s = (s >> xbits) * (1 << xbits);
             }
+            if (xdrv)                               /* (squashed: the peaks into a soft clip) */
+                s = softclip(clamp(s + ((s * (int32_t)xdrv) >> 2), -65536, 65535));
+            if (xlp) {                              /* (warmer: a one-pole low-pass) */
+                drums.filter[k] += (s - drums.filter[k]) >> xlp;
+                s = drums.filter[k];
+            }
+            if (xbits)                              /* (the low bits dropped) */
+                s = (s >> xbits) * (1 << xbits);
             if (drums.dk[k]) {                      /* (2.7) a shorter DECAY: the sample fades out */
                 s = mulq15(s, drums.denv[k]);
                 drums.denv[k] = (int32_t)(((uint32_t)drums.denv[k] * drums.dk[k]) >> 16);

@@ -44,29 +44,24 @@ TR = 22050                                   # stored sample rate
 # set -> kind ("oneshot" decaying, "sus" looped sustain, "piano" its attack then a steady loop that the
 # envelope fades, "kit" one sample per key).
 # The other slots are user sets loaded from the web editor.
-CC0_SETS = [("PIANO", "piano"), ("BASS", "oneshot"), ("VIBES", "oneshot"), ("HORNS", "oneshot"),
+# (mod, Kevin's library: the piano and the horns are gone, their flash went to the drums: 32 kHz, longer cymbals)
+CC0_SETS = [("BASS", "oneshot"), ("VIBES", "oneshot"),
             ("STRGS", "oneshot"), ("FLUTE", "sus"), ("SCRCH", "oneshot"), ("KIT", "kit")]
 MEASURED_TUNING = ()                         # sets recorded off A440 (measured near the named note)
 
 # the preset of each set: name, {SET (filled in), TUNE, BITS, LOOP (filled in), CUT, -, DRV, -}, env, mono,
 # sends (DIST, CHORUS, DELAY, REVERB), more (track parameter, value) pairs (preset_t.x)
-SET_PRESETS = {
-    "PIANO": ("GRAND PNO", [0, 0, 0, 0, 127, 0, 0, 0], (0, 110, 0, 58), 0, (0, 6, 8, 24), ()),
-    "BASS": ("UP BASS", [0, 0, 0, 0, 118, 0, 12, 0], (0, 127, 127, 26), 1, (0, 0, 0, 4), ()),
-    "VIBES": ("VIBES", [0, 0, 0, 0, 127, 0, 0, 0], (0, 127, 127, 72), 0, (0, 24, 22, 30), ("P_LD_AMP", 18, "P_LRATE", 86)),
-    "HORNS": ("HORN STAB", [0, 0, 0, 0, 120, 0, 20, 0], (0, 127, 127, 22), 0, (8, 0, 14, 18), ()),
-    "STRGS": ("STRING STB", [0, 0, 0, 0, 122, 0, 10, 0], (0, 127, 127, 26), 0, (0, 10, 12, 24), ()),
-    "FLUTE": ("LOFI FLUTE", [0, 0, 12, 0, 100, 0, 0, 0], (12, 80, 120, 60), 1, (0, 16, 26, 30), ("P_LD_PIT", 1, "P_LRATE", 89, "P_LFADE", 40)),
-    "SCRCH": ("SCRATCH", [0, 0, 0, 0, 127, 0, 8, 0], (0, 127, 127, 18), 0, (0, 0, 0, 0), ()),
-    "PERC": ("GM KIT", [0, 0, 0, 0, 127, 0, 0, 0], (0, 127, 127, 60), 0, (0, 0, 0, 6), ()),
-}
-# more presets on a set: (set, name, E[], env, mono, sends, more)
+# (mod) Kevin's library: the SAMPLE presets, none per set by itself: (set, name, E[], env, mono, sends, more)
+SET_PRESETS = {}
 EXTRA_PRESETS = [
-    ("PIANO", "DUSTY PNO", [0, 0, 34, 0, 96, 0, 24, 0], (0, 98, 0, 52), 0, (0, 8, 10, 22), ()),
-    ("PIANO", "LOFI KEYS", [0, 0, 45, 0, 78, 0, 30, 0], (0, 108, 0, 60), 0, (0, 30, 18, 34), ("P_LD_PIT", 1, "P_LRATE", 38)),
-    ("BASS", "DEEP BASS", [0, -12, 0, 0, 90, 0, 40, 0], (0, 127, 127, 30), 1, (0, 0, 0, 0), ()),
-    # (mod) a felt piano: the grand, very dark (CUT), a soft start, a long decay into a long release, room around it
-    ("PIANO", "FELT PIANO", [0, 0, 0, 0, 52, 0, 0, 0], (6, 124, 30, 96), 0, (0, 14, 0, 46), ()),
+    ("BASS", "UPRIGHT BS", [0, 0, 0, 0, 104, 0, 10, 0], (0, 127, 127, 28), 1, (0, 0, 4, 8), ()),
+    ("BASS", "DARK UPRGHT", [0, 0, 0, 0, 76, 0, 24, 0], (0, 127, 127, 30), 1, (0, 0, 0, 6), ()),
+    ("BASS", "TAPE UPRGHT", [0, 0, 40, 0, 88, 0, 30, 0], (0, 127, 127, 26), 1, (0, 10, 0, 8), ("P_LD_PIT", 1, "P_LRATE", 30)),
+    ("VIBES", "TYCHO VIBES", [0, 0, 0, 0, 112, 0, 0, 0], (0, 127, 127, 80), 0, (0, 30, 34, 40), ("P_LD_AMP", 20, "P_LRATE", 86)),
+    ("VIBES", "VIBE TREM", [0, 0, 0, 0, 120, 0, 0, 0], (0, 127, 127, 72), 0, (0, 24, 40, 34), ("P_LSYNC", 8, "P_LWAVE", 1, "P_LD_AMP", 60, "P_LPOL", 1)),
+    ("VIBES", "DUSTY VIBES", [0, -12, 50, 0, 70, 0, 20, 0], (0, 127, 127, 70), 0, (0, 40, 30, 44), ("P_LD_PIT", 1, "P_LRATE", 26)),
+    ("FLUTE", "MELLO FLUTE", [0, 0, 30, 0, 90, 0, 10, 0], (16, 80, 120, 60), 0, (0, 30, 20, 40), ("P_LD_PIT", 2, "P_LRATE", 24)),
+    ("STRGS", "PIZZ PULSE", [0, 0, 0, 0, 110, 0, 0, 0], (0, 127, 127, 30), 0, (0, 20, 70, 34), ()),
 ]
 
 KIT_BASE = 53                     # F3, the lowest FM-1 key
@@ -91,9 +86,11 @@ GM_ROLE_WORDS = [("bassdrum", "kick"), ("kick", "kick"), ("snare", "snare"), ("h
                  ("tomhi", "tomhi"), ("tom", "tom"),
                  ("rim", "rim"), ("cowbell", "cowbell"), ("tamb", "tamb"), ("shaker", "shaker"),
                  ("conga", "conga"), ("claves", "claves"), ("wood", "wood"), ("crash", "crash"), ("ride", "ride")]
-GM_KEEP = {"crash": 0.6, "ride": 0.6, "ohh": 0.6}   # (SLOOP 2.5: the cymbals 1.0 -> 0.6 s, 12.8 KB of flash back;
+GM_KEEP = {"crash": 0.9, "ride": 0.9, "ohh": 0.7}   # (mod: 0.9 / 0.7: the flash of the piano and the horns)   # (SLOOP 2.5: the cymbals 1.0 -> 0.6 s, 12.8 KB of flash back;
                                                       # the first 0.44 s as recorded, then a fade: GM_FADE)
-GM_RATE = {"chh": 32000, "ohh": 32000, "crash": 32000, "ride": 32000}   # the metal keeps its top (else TR)
+GM_RATE = {"chh": 32000, "ohh": 32000, "crash": 32000, "ride": 32000,   # the metal keeps its top (else TR)
+           "kick": 32000, "snare": 32000, "rim": 32000, "clap": 32000, "tomlo": 32000, "tomhi": 32000,   # (mod: all of
+           "tamb": 32000, "shaker": 32000, "conga": 32000, "claves": 32000, "cowbell": 32000}             # the kit)
 # an acoustic kit from the CC0 recordings (assets/samples-cc0/KIT: VCSL): the concert bass drum and the toms
 # get a shorter body (a kit's tuned-up, damped heads): their level falls as exp(-t / tau) after a hold
 GM_SHAPE = {"kick": (0.03, 0.13), "tomlo": (0.04, 0.22), "tomhi": (0.04, 0.2)}
@@ -400,6 +397,8 @@ class Builder:
             k = self.kinds.get(name, "wave")
             if name in SET_PRESETS:
                 L.append(preset(i, k, *SET_PRESETS[name]))
+            elif EXTRA_PRESETS:                          # (mod: only the library's presets)
+                continue
             else:
                 a, d, s_, r = ENV[k]
                 L.append(f'    {{"{name}", {{{i}, 0, 0, {0 if k == "kit" else 1}, 127, 0, 0, 0}}, {{{a}, {d}, {s_}, {r}}}, 0, 0}},')

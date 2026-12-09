@@ -271,17 +271,13 @@ static void drawbar_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
 }
 
 static const preset_t DRAWBAR_PRESETS[] = {
-    /* name, {REG, SUB, BODY, TOP, PERC, CLICK, DRIVE, ROTR}, {A D S R}, fenv, mono */
-    {"SOUL ORGAN", {3, 0, 0, 0, 0, 25, 10, 1}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 0, 22)},
-    {"GOSPEL", {6, 0, 0, 0, 1, 60, 40, 2}, {0, 64, 127, 45}, 0, 0, FX(0, 0, 0, 30)},
-    {"JAZZ ORGAN", {4, 0, 0, 0, 2, 50, 8, 1}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 0, 22)},
-    {"DIRTY B3", {5, 0, 0, 0, 0, 60, 90, 2}, {0, 64, 127, 40}, 0, 0, FX(30, 0, 6, 20)},
-    /* 90s house: the percussive organ that plays bass lines and chords */
-    {"HOUSE ORGN", {13, 2, 0, 1, 1, 80, 22, 0}, {0, 60, 96, 22}, 0, 0, FX(0, 10, 12, 18)},
-    /* SLOOP 2.5: {REG, SUB, BODY, TOP, PERC, CLICK, DRIVE, ROTR} */
-    {"ROCK ORGAN", {7, 0, 0, 0, 0, 50, 80, 2}, {0, 64, 127, 40}, 0, 0, FX(20, 0, 6, 20)},
-    {"CHAPEL", {12, 0, 0, 0, 0, 10, 0, 1}, {20, 64, 127, 60}, 0, 0, FX(0, 0, 0, 50)},
-    {"REGGAE ORG", {2, 0, 0, 0, 0, 60, 10, 0}, {0, 52, 0, 24}, 0, 0, FX(0, 0, 10, 15)},
+    /* (mod) Kevin's library (the factory sounds are gone): tools in /tmp/lib/build.py's order */
+    {"VOX ORGAN", {9, 0, 0, 2, 0, 30, 30, 0}, {0, 64, 127, 30}, 0, 0, FX(10, 30, 10, 26), XP(P_ITYPE + 1, 6, P_IA + 1, 26, P_IB + 1, 90)},
+    {"WARM ORGAN", {3, 0, 0, -2, 0, 20, 10, 1}, {0, 64, 127, 40}, 0, 0, FX(0, 20, 6, 30)},
+    {"LESLIE ORG", {5, 0, 0, 0, 1, 50, 40, 2}, {0, 64, 127, 40}, 0, 0, FX(14, 0, 6, 24)},
+    {"CHURCH ORG", {12, 0, 0, 0, 0, 10, 0, 1}, {20, 64, 127, 60}, 0, 0, FX(0, 10, 0, 56)},
+    {"DRIFTWOOD", {0, 0, 0, -3, 0, 10, 20, 1}, {60, 70, 127, 80}, 0, 0, FX(0, 60, 20, 60), XP(P_ITYPE + 1, 5, P_IA + 1, 104, P_IB + 1, 104, P_LD_PIT + 1, 1, P_LRATE + 1, 16)},
+    {"ORGAN BASS", {3, 2, 0, -4, 0, 30, 20, 0}, {0, 60, 110, 20}, 0, 1, FX(0, 0, 0, 4), XP(P_TRANS + 1, -12)},
 };
 
 static const engine_t ENG_DRAWBAR = {

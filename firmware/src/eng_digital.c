@@ -113,38 +113,16 @@ static void digital_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
 }
 
 static const preset_t DIGITAL_PRESETS[] = {
-    /* ALG R2 R3 R4 INDEX MODDEC FDBK - ; ALG 5 (4 here) = two stacks: 2 -> 1 and 4 -> 3 (the tine) */
-    {"RHODES", {4, 1, 1, 14, 26, 35, 0, 0}, {0, 85, 35, 55}, 0, 0, FX(0, 30, 12, 26), XP(P_LD_AMP + 1, 26, P_LRATE + 1, 84)},
-    {"DX RHODES", {4, 1, 1, 14, 85, 45, 0, 0}, {0, 82, 40, 55}, 0, 0, FX(0, 45, 20, 30)},
-    {"WURLI", {4, 1, 2, 3, 62, 35, 8, 0}, {0, 75, 30, 45}, 0, 0, FX(10, 20, 10, 20), XP(P_LD_AMP + 1, 16, P_LRATE + 1, 89)},
-    {"CLAV", {3, 1, 3, 5, 90, 25, 20, 0}, {0, 58, 34, 18}, 0, 0, FX(10, 10, 6, 10)},
-    /* house piano: bright, fast hammer, the tine stack for the attack */
-    {"M1 PIANO", {4, 1, 2, 13, 74, 30, 12, 0}, {0, 86, 30, 48}, 0, 0, FX(0, 24, 14, 26)},
-    /* afro house / amapiano: round keys with a bell on top */
-    {"AFRO KEYS", {4, 1, 1, 7, 40, 50, 0, 0}, {0, 82, 40, 60}, 0, 0, FX(0, 30, 26, 36)},
-    {"TRAP BELL", {4, 8, 1, 4, 80, 70, 0, 0}, {0, 92, 0, 70}, 0, 0, FX(0, 0, 30, 40)},
-    {"MUSIC BOX", {4, 4, 3, 9, 45, 75, 0, 0}, {0, 90, 0, 75}, 0, 0, FX(0, 10, 32, 45)},
-    {"MARIMBA", {4, 4, 1, 1, 60, 30, 0, 0}, {0, 80, 0, 60}, 0, 0, FX(0, 0, 22, 30)},
-    {"KALIMBA", {4, 4, 1, 6, 52, 24, 0, 0}, {0, 78, 0, 58}, 0, 0, FX(0, 0, 26, 38)},
-    /* pluggnb / cloud rap: a soft bell, lots of space */
-    {"PLUGG BELL", {4, 3, 1, 4, 56, 60, 0, 0}, {0, 90, 0, 82}, 0, 0, FX(0, 22, 36, 56)},
-    {"GLASS PAD", {4, 2, 1, 5, 34, 100, 0, 0}, {62, 92, 112, 92}, 0, 0, FX(0, 50, 26, 62), XP(P_LD_PIT + 1, 1, P_LRATE + 1, 40)},
-    {"FM BASS", {0, 1, 1, 1, 34, 40, 8, 0}, {0, 60, 70, 25}, 0, 1, FX(0, 0, 0, 6), XP(P_GLIDE + 1, 36, P_TRANS + 1, -24)},
-    /* SLOOP 2.5: mallets, steel drum, harp, a finger bass */
-    {"STEEL DRUM", {4, 2, 2, 2, 45, 45, 0, 0}, {0, 88, 0, 66}, 0, 0, FX(0, 12, 18, 30)},
-    {"GLOCKEN", {4, 5, 1, 8, 40, 60, 0, 0}, {0, 95, 0, 85}, 0, 0, FX(0, 0, 24, 40), XP(P_TRANS + 1, 12)},
-    {"CELESTA", {4, 2, 1, 4, 30, 50, 0, 0}, {0, 84, 0, 70}, 0, 0, FX(0, 15, 20, 40), XP(P_TRANS + 1, 12)},
-    {"XYLOPHONE", {4, 4, 3, 3, 70, 18, 0, 0}, {0, 77, 0, 58}, 0, 0, FX(0, 0, 14, 26), XP(P_TRANS + 1, 12)},
-    {"HARP", {4, 1, 1, 2, 45, 30, 10, 0}, {0, 92, 0, 80}, 0, 0, FX(0, 15, 20, 50)},
-    {"BASS GTR", {4, 1, 1, 2, 40, 30, 6, 0}, {0, 76, 40, 22}, 0, 1, FX(0, 0, 0, 6), XP(P_TRANS + 1, -24)},
-    {"TUBE BELL", {4, 6, 1, 13, 50, 90, 0, 0}, {0, 100, 0, 90}, 0, 0, FX(0, 10, 25, 50)},
-    {"FM PLUCK", {4, 2, 1, 3, 70, 15, 0, 0}, {0, 78, 0, 54}, 0, 0, FX(0, 10, 28, 30)},
-    {"FM GRAND", {4, 1, 2, 12, 60, 40, 10, 0}, {0, 90, 20, 60}, 0, 0, FX(0, 20, 14, 30)},
-    /* (mod) the 70s Wurlitzer through a phaser (a Phase 90 kind of slow sweep): a little bark (DIST), the PHASR INSERT */
-    {"PHASE WURLI", {4, 1, 2, 3, 66, 35, 8, 0}, {0, 76, 34, 46}, 0, 0, FX(16, 10, 10, 22),
-     XP(P_LD_AMP + 1, 8, P_LRATE + 1, 89, P_ITYPE + 1, 6, P_IA + 1, 34, P_IB + 1, 112, P_IC + 1, 78)},
-    {"WURLI 70S", {4, 1, 2, 3, 74, 40, 14, 0}, {0, 74, 30, 44}, 0, 0, FX(30, 6, 12, 20),
-     XP(P_LD_AMP + 1, 12, P_LRATE + 1, 92, P_ITYPE + 1, 6, P_IA + 1, 50, P_IB + 1, 96, P_IC + 1, 64)},
+    /* (mod) Kevin's library (the factory sounds are gone): tools in /tmp/lib/build.py's order */
+    {"PHASE WURLI", {4, 1, 2, 3, 66, 35, 8, 0}, {0, 76, 34, 46}, 0, 0, FX(16, 10, 10, 22), XP(P_LD_AMP + 1, 8, P_LRATE + 1, 89, P_ITYPE + 1, 6, P_IA + 1, 34, P_IB + 1, 112, P_IC + 1, 78)},
+    {"WURLI 70S", {4, 1, 2, 3, 74, 40, 14, 0}, {0, 74, 30, 44}, 0, 0, FX(30, 6, 12, 20), XP(P_LD_AMP + 1, 12, P_LRATE + 1, 92, P_ITYPE + 1, 6, P_IA + 1, 50, P_IB + 1, 96, P_IC + 1, 64)},
+    {"FKJ WURLI", {4, 1, 2, 3, 60, 38, 6, 0}, {0, 78, 40, 50}, 0, 0, FX(6, 40, 18, 28), XP(P_LSYNC + 1, 7, P_LWAVE + 1, 0, P_LD_AMP + 1, 26, P_LPOL + 1, 1)},
+    {"CLAV FUNK", {3, 1, 3, 5, 96, 22, 16, 0}, {0, 60, 56, 16}, 0, 0, FX(8, 20, 10, 12), XP(P_ITYPE + 1, 6, P_IA + 1, 40, P_IB + 1, 80)},
+    {"DX BASS", {0, 1, 1, 1, 40, 40, 10, 0}, {0, 60, 70, 25}, 0, 1, FX(0, 0, 0, 6), XP(P_GLIDE + 1, 20, P_TRANS + 1, -24)},
+    {"PICK BASS", {4, 1, 1, 2, 46, 30, 8, 0}, {0, 76, 40, 22}, 0, 1, FX(0, 0, 0, 6), XP(P_TRANS + 1, -24)},
+    {"FM RIPPLE", {4, 2, 1, 3, 70, 15, 0, 0}, {0, 78, 40, 54}, 0, 0, FX(0, 10, 70, 30), XP(P_LSYNC + 1, 8, P_LWAVE + 1, 4, P_LD_FLT + 1, 40)},
+    {"BELL ECHOES", {4, 6, 1, 13, 50, 90, 0, 0}, {0, 100, 0, 90}, 0, 0, FX(0, 10, 95, 50)},
+    {"ARP BELLS", {4, 2, 1, 3, 70, 15, 0, 0}, {0, 90, 40, 54}, 0, 0, FX(0, 10, 60, 30), ARP(4, 2, 2, 50)},
 };
 
 /* (after Clipper 1.2) UNISON (voice.c unison_spread): the four operators moved together by r (Q32) of a turn of

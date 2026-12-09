@@ -74,8 +74,7 @@ int main(int argc, char **argv)
     track_select(TRK_DRUM);
     pick_pin_toggle();
     np = pick_info(&pg);
-    check(np == (DRUM_USR + 15u) / 16u + (DRUM_XK - DRUM_USR + 15u) / 16u + (DRUM_NX + 15u) / 16u,
-          "drum track: the kits, 16 a page (mod: the added kits after the user kits)");
+    check(np == (DRUM_USR + 15u) / 16u + (DRUM_KITS - DRUM_USR + 15u) / 16u, "drum track: the kits, 16 a page");
     pick_select(2);
     check(pick_cur() == pg.first + 2u, "drum track: a pad picks its kit");
     ui.force = 1; pick_shot("pick-drums");
@@ -95,15 +94,18 @@ int main(int argc, char **argv)
         kfav_toggle(1);
         check(kfav_list(kb) == 3u && kb[0] == 7u && kb[1] == 22u && kb[2] == 5u, "fav kits: added in order, once each");
         for (i = 0; i < 40u; i++) { TDRUM->p[P_E0] = (int16_t)(i % DRUM_KITS); kfav_toggle(1); }
-        check(kfav_list(kb) == 32u, "fav kits: 32 at most (mod)");
-        {   /* (mod) 32: two pages; the arrow again: page 2, again: page 1 */
+        check(kfav_list(kb) == 40u, "fav kits: as many as there are (mod)");
+        {   /* (mod) 40: three pages; the button again: the next page, after the last page 1 */
             track_select(1);
             pick_fav_open(PF_KITS);
             np = pick_info(&pg);
-            check(np == 2u && pick_page == 0 && pg.len == 16u, "fav kits: two pages of 16, page 1 first");
+            check(np == 3u && pick_page == 0 && pg.len == 16u, "fav kits: pages of 16, page 1 first");
             pick_fav_open(PF_KITS);
             pick_info(&pg);
-            check(pick_shown() && pick_page == 1 && pg.first == 16u, "the same arrow again: page 2");
+            check(pick_shown() && pick_page == 1 && pg.first == 16u, "the same button again: page 2");
+            pick_fav_open(PF_KITS);
+            pick_info(&pg);
+            check(pick_shown() && pick_page == 2 && pg.len == 8u, "again: page 3 (the last 8)");
             pick_fav_open(PF_KITS);
             check(pick_shown() && pick_page == 0, "and again: page 1");
             pick_close();

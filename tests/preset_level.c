@@ -11,7 +11,13 @@ enum { R_BASS, R_HELD, R_COMP, R_MELODY, R_ONE };
 static int has(const char *n, const char *w) { return strstr(n, w) != 0; }
 static int role_of(const char *n)
 {
-    if (has(n, "BASS") || has(n, "808") || has(n, "ACID") || has(n, "REESE") || has(n, "WOBBLE") || has(n, "SUB") || has(n, "BOOM"))
+    static const char *const LIB_BASS[] = {"MOOG ROUND", "TAME FUZZ", "HOFNER", "SYNTH PICK", "FM ROUND", "FM DEEP",
+                                           "FM SLAP", "CZ PLUCK B", "WOBBLY BS"};   /* (mod) the BASS page's, by name */
+    uint32_t b;
+    for (b = 0; b < sizeof LIB_BASS / sizeof LIB_BASS[0]; b++)
+        if (!strcmp(LIB_BASS[b], n))
+            return R_BASS;
+    if (has(n, "BASS") || has(n, "UPRGHT") || has(n, "808") || has(n, "ACID") || has(n, "REESE") || has(n, "WOBBLE") || has(n, "SUB") || has(n, "BOOM"))
         return R_BASS;
     if (has(n, "PAD") || has(n, "STR") || has(n, "CHOIR") || has(n, "OOH") || has(n, "ORGAN") || has(n, "ORGN") || has(n, "GOSPEL") ||
         has(n, "B3") || has(n, "CLOUD") || has(n, "HAZE") || has(n, "ATMOS") || has(n, "ENSEMBLE") || has(n, "DRONE") ||

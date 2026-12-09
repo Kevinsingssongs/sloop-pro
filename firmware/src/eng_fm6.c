@@ -364,14 +364,20 @@ _Static_assert(NELEM(N_FM6_PATCH) == FM6_NSLOT + 1u, "a PTCH name per slot");
 /* {ALG, FB, MLVL, MRAT, MEG, VMOD, DTUN, PTCH}: the factory patch F1..F8 as it is, DTUN on the pad. The ADSR
  * does nothing on this engine (ownenv): kept at its defaults. Names as ui.c BANK[] lists them (by kind) */
 static const preset_t FM6_PRESETS[] = {
-    {"TINE EP", {0, 0, 0, 0, 0, 0, 0, 0}, {0, 0, 127, 0}, 0, 0, FX(0, 45, 25, 35)},
-    {"GLASS BELL", {0, 0, 0, 0, 0, 0, 0, 1}, {0, 0, 127, 0}, 0, 0, FX(0, 10, 30, 70)},
-    {"ROUND BASS", {0, 0, 0, 0, 0, 0, 0, 2}, {0, 0, 127, 0}, 0, 1, FX(0, 0, 10, 10)},
-    {"BRASS SECT", {0, 0, 0, 0, 0, 0, 0, 3}, {0, 0, 127, 0}, 0, 0, FX(0, 25, 20, 40)},
-    {"SOFT PAD", {0, 0, 0, 0, 0, 0, 30, 4}, {0, 0, 127, 0}, 0, 0, FX(0, 60, 30, 70)},
-    {"WOOD BARS", {0, 0, 0, 0, 0, 0, 0, 5}, {0, 0, 127, 0}, 0, 0, FX(0, 0, 25, 40)},
-    {"DRAWBARS", {0, 0, 0, 0, 0, 0, 0, 6}, {0, 0, 127, 0}, 0, 0, FX(10, 40, 0, 30)},
-    {"NYLON PICK", {0, 0, 0, 0, 0, 0, 0, 7}, {0, 0, 127, 0}, 0, 0, FX(0, 20, 35, 30)},
+    /* (mod) Kevin's library (the factory sounds are gone): tools in /tmp/lib/build.py's order */
+    {"RHODES", {0, 0, -8, 0, 0, 0, 0, 0}, {0, 0, 127, 0}, 0, 0, FX(0, 40, 16, 30)},
+    {"SUITCASE", {0, 0, -4, 0, 0, 0, 10, 0}, {0, 0, 127, 0}, 0, 0, FX(0, 50, 18, 32), XP(P_LSYNC + 1, 6, P_LWAVE + 1, 0, P_LD_AMP + 1, 40, P_LPOL + 1, 1)},
+    {"DYNO EP", {0, 0, 14, 0, 6, 0, 0, 0}, {0, 0, 127, 0}, 0, 0, FX(0, 56, 20, 28)},
+    {"NEO RHODES", {0, 0, -16, 0, -6, 0, 16, 0}, {0, 0, 127, 0}, 0, 0, FX(0, 80, 24, 44), XP(P_LD_PIT + 1, 1, P_LRATE + 1, 20)},
+    {"WOOD MALLET", {0, 0, 0, 0, 0, 0, 0, 5}, {0, 0, 127, 0}, 0, 0, FX(0, 10, 30, 42), XP(P_ITYPE + 1, 1, P_IA + 1, 80)},
+    {"GLASS KEYS", {0, 0, -14, 0, 0, 0, 8, 1}, {0, 0, 127, 0}, 0, 0, FX(0, 30, 30, 60)},
+    {"DAYBREAK", {0, 0, 0, 0, 0, 0, 30, 4}, {0, 0, 127, 0}, 0, 0, FX(0, 70, 30, 74), XP(P_LD_PIT + 1, 1, P_LRATE + 1, 14)},
+    {"FM ROUND", {0, 0, 0, 0, 0, 0, 0, 2}, {0, 0, 127, 0}, 0, 1, FX(0, 0, 4, 6)},
+    {"FM DEEP", {0, 0, -20, 0, 0, 0, 0, 2}, {0, 0, 127, 0}, 0, 1, FX(0, 0, 0, 4)},
+    {"FM SLAP", {0, 0, 20, 0, 14, 0, 0, 2}, {0, 0, 127, 0}, 0, 1, FX(0, 10, 4, 6)},
+    {"WOOD BASS", {0, 0, -6, 0, 0, 0, 0, 5}, {0, 0, 127, 0}, 0, 1, FX(0, 0, 4, 10), XP(P_TRANS + 1, -24, P_ITYPE + 1, 1, P_IA + 1, 80)},
+    {"TINE TREM", {0, 0, 0, 0, 0, 0, 0, 0}, {0, 0, 127, 0}, 0, 0, FX(0, 45, 40, 35), XP(P_LSYNC + 1, 7, P_LWAVE + 1, 0, P_LD_AMP + 1, 80, P_LPOL + 1, 1)},
+    {"GLASS ECHO", {0, 0, 0, 0, 0, 0, 0, 1}, {0, 0, 127, 0}, 0, 0, FX(0, 10, 90, 60)},
 };
 
 /* (after Clipper 1.2) UNISON (voice.c unison_spread): the six operators moved together by r (Q32) of a turn of

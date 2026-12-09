@@ -579,7 +579,7 @@ UI_SMALL static void go_home(void)
  * writes the sequencer: every pattern is the one the player records or enters. */
 
 /* the parts' sounds at power-on (engine, preset): bass, pad, lead */
-static const uint8_t TRK_DEF[NPART][2] = {{0, 0}, {1, 0}, {4, 5}};   /* ANALOG 808 BOOM, DIGITAL RHODES, SAMPLE LOFI FLUTE */
+static const uint8_t TRK_DEF[NPART][2] = {{0, 14}, {ENGI_FM6, 0}, {6, 4}};   /* (mod) MOOG ROUND, RHODES, JUNO PAD */
 UI_SMALL static uint32_t trk_def_engine(uint32_t i) { return i < NPART ? TRK_DEF[i][0] : 0u; }
 
 UI_SMALL static int seq_is_empty(const track_t *t) { return track_empty(t); }
@@ -713,81 +713,54 @@ UI_SMALL static void select_engine(uint32_t e)
 /* the factory presets as one list by kind (basses, keys, organs, pads, leads, plucks and bells, stabs,
  * the rest), then the used user presets: the PRESETS knob and the PRESETS page browse it. By name: an
  * engine's preset table may change order; tests/ui_pages_test.c checks every preset is here once */
-enum { BK_BASS, BK_KEYS, BK_ORGAN, BK_PAD, BK_LEAD, BK_PLUCK, BK_STAB, BK_FX, BK_JUNO, BK_DREAM };   /* (mod: JUNO, DREAM) */
-static const char *const BANK_KIND[] = {"BASS", "KEYS", "ORGN", "PAD", "LEAD", "PLCK", "STAB", "FX", "JUNO", "DREAM"};
+/* (mod) Kevin's library: KEYS, SYNTH, BASS and RHYTHM, 32 of each (two pages of 16), after Tame Impala, FKJ and Tycho */
+enum { BK_KEYS, BK_SYNTH, BK_BASS, BK_RHYTHM };
+static const char *const BANK_KIND[] = {"KEYS", "SYNTH", "BASS", "RHYTM"};
 static const struct { uint8_t kind, e; const char *name; } BANK[] = {
-    {BK_BASS, 0, "808 BOOM"}, {BK_BASS, 0, "808 DIRTY"}, {BK_BASS, 0, "808 SLIDE"}, {BK_BASS, 0, "SUB BASS"},
-    {BK_BASS, 0, "PLUGG BASS"}, {BK_BASS, 0, "REESE"}, {BK_BASS, 0, "WOBBLE"}, {BK_BASS, 0, "ACID 303"},
-    {BK_BASS, 1, "FM BASS"}, {BK_BASS, 2, "CZ BASS"}, {BK_BASS, 6, "FAT BASS"}, {BK_BASS, 0, "FUNK BASS"},
-    {BK_BASS, 5, "WOW BASS"}, {BK_BASS, 3, "GB BASS"}, {BK_BASS, 4, "UP BASS"}, {BK_BASS, 4, "DEEP BASS"},
-    {BK_BASS, ENGI_FM6, "ROUND BASS"}, {BK_BASS, 1, "BASS GTR"}, {BK_BASS, 0, "MONO BASS"},
-    {BK_BASS, ENGI_PHYS, "PLUCK BASS"}, {BK_BASS, 3, "NES BASS"}, {BK_BASS, 0, "SAW BASS"},
-    {BK_KEYS, 1, "RHODES"}, {BK_KEYS, 1, "DX RHODES"}, {BK_KEYS, 1, "WURLI"}, {BK_KEYS, 1, "M1 PIANO"},
-    {BK_KEYS, 1, "AFRO KEYS"}, {BK_KEYS, 4, "GRAND PNO"}, {BK_KEYS, 4, "DUSTY PNO"}, {BK_KEYS, 4, "LOFI KEYS"},
-    {BK_KEYS, 2, "SOFT KEYS"}, {BK_KEYS, 1, "CLAV"}, {BK_KEYS, ENGI_FM6, "TINE EP"}, {BK_KEYS, 1, "FM GRAND"},
-    {BK_KEYS, 4, "FELT PIANO"}, {BK_KEYS, 1, "PHASE WURLI"}, {BK_KEYS, 1, "WURLI 70S"},   /* (mod) */
-    {BK_KEYS, ENGI_PHYS, "HIFI GRAND"}, {BK_KEYS, ENGI_PHYS, "SOFT GRAND"}, {BK_KEYS, ENGI_PHYS, "BRIGHT GRND"},
-    {BK_KEYS, ENGI_PHYS, "UPRIGHT"}, {BK_KEYS, ENGI_PHYS, "FELT GRAND"},   /* (mod) the modal piano */
-    {BK_ORGAN, 7, "SOUL ORGAN"}, {BK_ORGAN, 7, "GOSPEL"}, {BK_ORGAN, 7, "JAZZ ORGAN"},
-    {BK_ORGAN, 7, "DIRTY B3"}, {BK_ORGAN, 7, "HOUSE ORGN"}, {BK_ORGAN, ENGI_FM6, "DRAWBARS"},
-    {BK_ORGAN, 6, "ACCORDION"}, {BK_ORGAN, 7, "ROCK ORGAN"}, {BK_ORGAN, 7, "CHAPEL"},
-    {BK_ORGAN, 7, "REGGAE ORG"}, {BK_PAD, 0, "WARM PAD"}, {BK_PAD, 6, "SAW PAD"}, {BK_PAD, 1, "GLASS PAD"},
-    {BK_PAD, 0, "DARK STR"}, {BK_PAD, 2, "CZ STRING"}, {BK_PAD, 0, "ATMOS PAD"}, {BK_PAD, 8, "LOFI CLOUD"},
-    {BK_PAD, 8, "VIBE HAZE"}, {BK_PAD, 5, "CHOIR AAH"}, {BK_PAD, 5, "SOUL OOH"}, {BK_PAD, ENGI_FM6, "SOFT PAD"},
-    {BK_PAD, 6, "ENSEMBLE"}, {BK_PAD, 8, "STR CLOUD"}, {BK_PAD, 8, "SHIMMER"}, {BK_PAD, 8, "DRONE"},
-    {BK_PAD, ENGI_PHYS, "BOWED MTL"}, {BK_PAD, ENGI_NOISE, "WIND"}, {BK_PAD, ENGI_PHYS, "CELLO BOW"},
-    {BK_PAD, ENGI_PHYS, "GLASS BOWL"}, {BK_PAD, ENGI_NOISE, "OCEAN"}, {BK_PAD, 2, "CZ PAD"},
-    {BK_PAD, 5, "VOX PAD"}, {BK_PAD, 8, "PNO FREEZE"}, {BK_PAD, 8, "HORN CLOUD"}, {BK_PAD, 0, "SINE PAD"},
-    {BK_PAD, 6, "PULSE PAD"}, {BK_LEAD, 0, "SUPERSAW"}, {BK_LEAD, 0, "G-FUNK LD"}, {BK_LEAD, 6, "SYNC LEAD"},
-    {BK_LEAD, 6, "HOOVER"}, {BK_LEAD, 5, "TALKBOX"}, {BK_LEAD, 3, "GAME LEAD"}, {BK_LEAD, 4, "LOFI FLUTE"},
-    {BK_LEAD, 8, "FLUTE DUST"}, {BK_LEAD, 0, "FAT LEAD"}, {BK_LEAD, 0, "PAN FLUTE"}, {BK_LEAD, 5, "HARMONICA"},
-    {BK_LEAD, ENGI_NOISE, "NZ ARCADE"}, {BK_LEAD, 3, "WAVE LEAD"}, {BK_LEAD, 2, "CZ LEAD"},
-    {BK_LEAD, 5, "ROBOT"}, {BK_LEAD, 0, "PWM LEAD"}, {BK_LEAD, 6, "SQR LEAD"}, {BK_PLUCK, 0, "TRAP PLUCK"},
-    {BK_PLUCK, 2, "RESO PLUCK"}, {BK_PLUCK, 1, "PLUGG BELL"}, {BK_PLUCK, 1, "TRAP BELL"},
-    {BK_PLUCK, 1, "MUSIC BOX"}, {BK_PLUCK, 1, "KALIMBA"}, {BK_PLUCK, 1, "MARIMBA"}, {BK_PLUCK, 4, "VIBES"},
-    {BK_PLUCK, 3, "8BIT ARP"}, {BK_PLUCK, ENGI_FM6, "GLASS BELL"}, {BK_PLUCK, ENGI_FM6, "WOOD BARS"},
-    {BK_PLUCK, ENGI_FM6, "NYLON PICK"}, {BK_PLUCK, 1, "HARP"}, {BK_PLUCK, 1, "STEEL DRUM"},
-    {BK_PLUCK, 1, "GLOCKEN"}, {BK_PLUCK, 1, "CELESTA"}, {BK_PLUCK, 1, "XYLOPHONE"},
-    {BK_PLUCK, ENGI_PHYS, "STR PLUCK"}, {BK_PLUCK, ENGI_PHYS, "SITAR"}, {BK_PLUCK, ENGI_PHYS, "PHYS HARP"},
-    {BK_PLUCK, ENGI_PHYS, "BELL TREE"}, {BK_PLUCK, ENGI_PHYS, "MODAL BAR"}, {BK_PLUCK, ENGI_PHYS, "THUMB PNO"},
-    {BK_PLUCK, ENGI_PHYS, "NYLON GTR"}, {BK_PLUCK, ENGI_PHYS, "STEEL GTR"}, {BK_PLUCK, ENGI_PHYS, "MUTED GTR"},
-    {BK_PLUCK, ENGI_PHYS, "KOTO"}, {BK_PLUCK, ENGI_PHYS, "BANJO"}, {BK_PLUCK, ENGI_PHYS, "TANPURA"},
-    {BK_PLUCK, ENGI_PHYS, "CHIMES"}, {BK_PLUCK, ENGI_PHYS, "BIG BELL"}, {BK_PLUCK, ENGI_PHYS, "VIBRA BAR"},
-    {BK_PLUCK, ENGI_PHYS, "STEEL PAN"}, {BK_PLUCK, ENGI_PHYS, "WOOD BLOCK"}, {BK_PLUCK, 3, "1BIT BEEP"},
-    {BK_PLUCK, 2, "CZ RESO"}, {BK_PLUCK, 1, "TUBE BELL"}, {BK_PLUCK, 1, "FM PLUCK"}, {BK_STAB, 6, "MIN STAB"},
-    {BK_STAB, 6, "MIN7 STAB"}, {BK_STAB, 6, "RAVE STAB"}, {BK_STAB, 6, "DUB CHORD"}, {BK_STAB, 0, "SYN BRASS"},
-    {BK_STAB, 2, "CZ BRASS"}, {BK_STAB, 4, "HORN STAB"}, {BK_STAB, 4, "STRING STB"},
-    {BK_STAB, ENGI_FM6, "BRASS SECT"}, {BK_STAB, 6, "80S POLY"}, {BK_STAB, 3, "CHIP CHORD"},
-    {BK_STAB, 6, "POWER STAB"}, {BK_FX, 4, "SCRATCH"}, {BK_FX, 4, "GM KIT"}, {BK_FX, ENGI_PHYS, "HAND DRUM"},
-    {BK_FX, ENGI_PHYS, "MEMB TOMS"}, {BK_FX, ENGI_NOISE, "RAIN"}, {BK_FX, ENGI_NOISE, "NZ METAL"},
-    {BK_FX, ENGI_PHYS, "TABLA"}, {BK_FX, ENGI_PHYS, "CONGA"}, {BK_FX, ENGI_PHYS, "TIMPANI"},
-    {BK_FX, ENGI_NOISE, "VINYL"}, {BK_FX, ENGI_NOISE, "HISS"}, {BK_FX, ENGI_NOISE, "RISER"},
-    {BK_FX, ENGI_NOISE, "NZ SNARE"}, {BK_FX, ENGI_NOISE, "BITCRUSH"}, {BK_FX, ENGI_NOISE, "RADIO"},
-    {BK_FX, 3, "CHIP NOISE"},
-    /* (mod) after the Juno-106: one page of 16 on the pads */
-    {BK_JUNO, 6, "JUNO PAD"}, {BK_JUNO, 6, "JUNO STR"}, {BK_JUNO, 6, "JUNO BRASS"}, {BK_JUNO, 6, "JUNO BASS"},
-    {BK_JUNO, 6, "JUNO SUB"}, {BK_JUNO, 6, "JUNO LEAD"}, {BK_JUNO, 6, "JUNO PLUCK"}, {BK_JUNO, 6, "JUNO KEYS"},
-    {BK_JUNO, 6, "JUNO ORGAN"}, {BK_JUNO, 6, "JUNO PWM"}, {BK_JUNO, 6, "JUNO HOUSE"}, {BK_JUNO, 6, "JUNO BELL"},
-    {BK_JUNO, 6, "JUNO SWEEP"}, {BK_JUNO, 6, "JUNO CHOIR"}, {BK_JUNO, 6, "JUNO ARP"}, {BK_JUNO, 6, "JUNO EP"},
-    {BK_JUNO, 6, "SOFT BRASS"}, {BK_JUNO, 6, "JUNO HORNS"}, {BK_JUNO, 6, "WARM BRASS"}, {BK_JUNO, 6, "MUTED BRASS"},
-    {BK_JUNO, 6, "JUNO MELLOW"}, {BK_JUNO, 6, "VELVET PAD"}, {BK_JUNO, 6, "SOFT STRNGS"}, {BK_JUNO, 6, "SUNSET STR"},
-    {BK_JUNO, 6, "NIGHT PAD"}, {BK_JUNO, 6, "CLOUD PAD"}, {BK_JUNO, 6, "FLUTE PAD"}, {BK_JUNO, 6, "HAZY KEYS"},
-    {BK_JUNO, 6, "DREAMY EP"}, {BK_JUNO, 6, "SOFT PLUCK"}, {BK_JUNO, 6, "WARM LEAD"}, {BK_JUNO, 6, "WARM BASS"},
-    /* (mod) DREAM: psych rock, sunny downtempo, hazy tape; one page of 16 */
-    {BK_DREAM, 0, "PSYCH BASS"}, {BK_DREAM, 0, "PHASE SYN"}, {BK_DREAM, 0, "PSYCH LEAD"}, {BK_DREAM, 0, "FLANGE PAD"},
-    {BK_DREAM, 2, "FUZZ KEYS"}, {BK_DREAM, 0, "SUN PLUCK"}, {BK_DREAM, 0, "DUSK PAD"}, {BK_DREAM, 2, "HAZE LEAD"},
-    {BK_DREAM, 0, "WARM ARP"}, {BK_DREAM, 2, "SUN BASS"}, {BK_DREAM, 0, "TAPE PAD"}, {BK_DREAM, 2, "WOW KEYS"},
-    {BK_DREAM, 2, "TAPE BELL"}, {BK_DREAM, 2, "FILM LEAD"}, {BK_DREAM, ENGI_GRAIN, "GHOST PAD"},
-    {BK_DREAM, ENGI_GRAIN, "OLD FILM"},
-    {BK_DREAM, 0, "TYCHO PAD"}, {BK_DREAM, 0, "TYCHO LEAD"}, {BK_DREAM, 0, "COAST ARP"}, {BK_DREAM, 0, "LUCID BASS"},
-    {BK_DREAM, 0, "CURRENTS"}, {BK_DREAM, 0, "BOC DRIFT"}, {BK_DREAM, 0, "CAMPFIRE"}, {BK_DREAM, 0, "SLOW SUN"},
-    {BK_DREAM, 2, "LONELY KEY"}, {BK_DREAM, 2, "ORANGE SKY"}, {BK_DREAM, 2, "VHS CHOIR"}, {BK_DREAM, 2, "DUNE LEAD"},
-    {BK_DREAM, ENGI_GRAIN, "FOG BANK"}, {BK_DREAM, ENGI_GRAIN, "MEMORY"}, {BK_DREAM, 0, "AFTERGLOW"},
-    {BK_DREAM, 0, "WAVE BASS"},
-#if FELUCCA_SLICE
-    {BK_FX, ENGI_SLICE, "BREAK 16"}, {BK_FX, ENGI_SLICE, "CHOP 8"}, {BK_FX, ENGI_SLICE, "REVERSE"},
-    {BK_FX, ENGI_SLICE, "USR SLICE"},
-#endif
+    {BK_KEYS, ENGI_PHYS, "HIFI GRAND"}, {BK_KEYS, ENGI_PHYS, "SOFT GRAND"}, {BK_KEYS, ENGI_PHYS, "FELT GRAND"},
+    {BK_KEYS, ENGI_PHYS, "UPRIGHT"}, {BK_KEYS, ENGI_PHYS, "BRIGHT GRND"}, {BK_KEYS, 1, "PHASE WURLI"},
+    {BK_KEYS, 1, "WURLI 70S"}, {BK_KEYS, 1, "FKJ WURLI"}, {BK_KEYS, 1, "CLAV FUNK"},
+    {BK_KEYS, ENGI_FM6, "RHODES"}, {BK_KEYS, ENGI_FM6, "SUITCASE"}, {BK_KEYS, ENGI_FM6, "DYNO EP"},
+    {BK_KEYS, ENGI_FM6, "NEO RHODES"}, {BK_KEYS, ENGI_FM6, "WOOD MALLET"}, {BK_KEYS, ENGI_FM6, "GLASS KEYS"},
+    {BK_KEYS, 7, "VOX ORGAN"}, {BK_KEYS, 7, "WARM ORGAN"}, {BK_KEYS, 7, "LESLIE ORG"},
+    {BK_KEYS, 7, "CHURCH ORG"}, {BK_KEYS, 6, "JUNO KEYS"}, {BK_KEYS, 6, "JUNO EP"},
+    {BK_KEYS, 6, "HAZY KEYS"}, {BK_KEYS, 6, "DREAMY EP"}, {BK_KEYS, 2, "FUZZ KEYS"},
+    {BK_KEYS, 2, "WOW KEYS"}, {BK_KEYS, 2, "LONELY KEY"}, {BK_KEYS, 2, "ORANGE SKY"},
+    {BK_KEYS, 2, "TAPE BELL"}, {BK_KEYS, 4, "TYCHO VIBES"}, {BK_KEYS, 4, "DUSTY VIBES"},
+    {BK_KEYS, ENGI_GRAIN, "VIBES HAZE"}, {BK_KEYS, 3, "TOY KEYS"},
+    {BK_SYNTH, 6, "JUNO PAD"}, {BK_SYNTH, 6, "SOFT BRASS"}, {BK_SYNTH, 6, "VELVET PAD"},
+    {BK_SYNTH, 6, "CLOUD PAD"}, {BK_SYNTH, 6, "SUNSET STR"}, {BK_SYNTH, 0, "TYCHO PAD"},
+    {BK_SYNTH, 0, "TYCHO LEAD"}, {BK_SYNTH, 0, "CURRENTS"}, {BK_SYNTH, 0, "BOC DRIFT"},
+    {BK_SYNTH, 0, "AFTERGLOW"}, {BK_SYNTH, 0, "PSYCH LEAD"}, {BK_SYNTH, 0, "TAPE PAD"},
+    {BK_SYNTH, 2, "HAZE LEAD"}, {BK_SYNTH, 2, "VHS CHOIR"}, {BK_SYNTH, ENGI_GRAIN, "GHOST PAD"},
+    {BK_SYNTH, 4, "MELLO FLUTE"}, {BK_SYNTH, 0, "SUNBEAM"}, {BK_SYNTH, 6, "SEA BREEZE"},
+    {BK_SYNTH, 2, "MIRAGE"}, {BK_SYNTH, 0, "GOLDEN HR"}, {BK_SYNTH, 6, "WAVY STRNG"},
+    {BK_SYNTH, 0, "LAVA LAMP"}, {BK_SYNTH, 6, "PSYCH BRASS"}, {BK_SYNTH, ENGI_GRAIN, "STARDUST"},
+    {BK_SYNTH, ENGI_GRAIN, "ANGEL FLUT"}, {BK_SYNTH, 5, "CHOIR HAZE"}, {BK_SYNTH, 0, "LUCID SKY"},
+    {BK_SYNTH, ENGI_FM6, "DAYBREAK"}, {BK_SYNTH, 2, "NOSTALGIA"}, {BK_SYNTH, 6, "TIDE LEAD"},
+    {BK_SYNTH, ENGI_NOISE, "SOLAR WIND"}, {BK_SYNTH, 7, "DRIFTWOOD"},
+    {BK_BASS, 6, "JUNO BASS"}, {BK_BASS, 6, "JUNO SUB"}, {BK_BASS, 6, "WARM BASS"},
+    {BK_BASS, 0, "LUCID BASS"}, {BK_BASS, 0, "WAVE BASS"}, {BK_BASS, 0, "PSYCH BASS"},
+    {BK_BASS, 0, "MOOG ROUND"}, {BK_BASS, 0, "TAME FUZZ"}, {BK_BASS, 0, "HOFNER"},
+    {BK_BASS, 0, "SUB SINE"}, {BK_BASS, 0, "TYCHO BASS"}, {BK_BASS, 0, "SYNTH PICK"},
+    {BK_BASS, 0, "DUST BASS"}, {BK_BASS, 0, "WOBBLY BS"}, {BK_BASS, 6, "SOFT BASS"},
+    {BK_BASS, ENGI_FM6, "FM ROUND"}, {BK_BASS, ENGI_FM6, "FM DEEP"}, {BK_BASS, ENGI_FM6, "FM SLAP"},
+    {BK_BASS, ENGI_FM6, "WOOD BASS"}, {BK_BASS, 1, "DX BASS"}, {BK_BASS, 1, "PICK BASS"},
+    {BK_BASS, 2, "SUN BASS"}, {BK_BASS, 2, "CZ BASS"}, {BK_BASS, 2, "CZ PLUCK B"},
+    {BK_BASS, 4, "UPRIGHT BS"}, {BK_BASS, 4, "DARK UPRGHT"}, {BK_BASS, 4, "TAPE UPRGHT"},
+    {BK_BASS, ENGI_PHYS, "STRING BASS"}, {BK_BASS, ENGI_PHYS, "NYLON BASS"}, {BK_BASS, 3, "CHIP BASS"},
+    {BK_BASS, 7, "ORGAN BASS"}, {BK_BASS, 5, "VOWEL BASS"},
+    {BK_RHYTHM, 0, "PULSING PAD"}, {BK_RHYTHM, 0, "TRANCE GATE"}, {BK_RHYTHM, 0, "FILTER STEP"},
+    {BK_RHYTHM, 0, "WOBBLE 8TH"}, {BK_RHYTHM, 0, "SWELL PUMP"}, {BK_RHYTHM, 0, "ECHO PLUCK"},
+    {BK_RHYTHM, 0, "DOTTED KEYS"}, {BK_RHYTHM, 0, "TREMOLO 16"}, {BK_RHYTHM, 0, "STUTTER PAD"},
+    {BK_RHYTHM, 0, "RAMP BASS"}, {BK_RHYTHM, 0, "DUB CHORDS"}, {BK_RHYTHM, 0, "ACID LOOP"},
+    {BK_RHYTHM, 0, "SIDECHAIN"}, {BK_RHYTHM, 0, "WARM ARP"}, {BK_RHYTHM, 0, "COAST ARP"},
+    {BK_RHYTHM, 6, "JUNO GATE"}, {BK_RHYTHM, 6, "PWM PULSE"}, {BK_RHYTHM, 6, "RESO 16THS"},
+    {BK_RHYTHM, 6, "TRIPLET SWP"}, {BK_RHYTHM, 2, "CZ PULSE"}, {BK_RHYTHM, 2, "PHASE CHOP"},
+    {BK_RHYTHM, 2, "GLITCH KEYS"}, {BK_RHYTHM, 1, "FM RIPPLE"}, {BK_RHYTHM, 1, "BELL ECHOES"},
+    {BK_RHYTHM, 1, "ARP BELLS"}, {BK_RHYTHM, ENGI_GRAIN, "GRAIN PULSE"}, {BK_RHYTHM, ENGI_GRAIN, "GRAIN GATE"},
+    {BK_RHYTHM, ENGI_NOISE, "RAIN PULSE"}, {BK_RHYTHM, ENGI_FM6, "TINE TREM"}, {BK_RHYTHM, ENGI_FM6, "GLASS ECHO"},
+    {BK_RHYTHM, 4, "VIBE TREM"}, {BK_RHYTHM, 4, "PIZZ PULSE"},
 };
 #define NBANK (sizeof BANK / sizeof BANK[0])
 static uint8_t bank_pi[NBANK];                       /* the preset index of each entry in its engine */
@@ -835,12 +808,14 @@ UI_SMALL static const char *base_kind(uint32_t n) { return n < NBANK ? BANK_KIND
 /* SLOOP 2.7: favourites (PRESETS page, KNOB 4): up to 16 sounds at the top of the PRESETS list, kept in the FM-1's
  * settings (project.c, the settings' side record). An entry: a factory sound, its BANK index; a user preset, FAV_USER |
  * its slot (an erased one is left out of the list). Program Change keeps the list without them (pc_poll) */
-#define FAV_N 32u                                    /* (mod: 32, two pages of pads; 16 in the settings' side record) */
+#define FAV_N KL_NFAV                                /* (mod: 128, eight pages of pads; 16 in the settings' side record) */
 #define SIDE_FAV_N 16u
 #define FAV_NONE 0xFFFFu
 #define FAV_USER 0x8000u
 #define FAV_NONE8 FAV_NONE, FAV_NONE, FAV_NONE, FAV_NONE, FAV_NONE, FAV_NONE, FAV_NONE, FAV_NONE
-static uint16_t fav[FAV_N] = {FAV_NONE8, FAV_NONE8, FAV_NONE8, FAV_NONE8};
+#define FAV_NONE32 FAV_NONE8, FAV_NONE8, FAV_NONE8, FAV_NONE8
+static uint16_t fav[FAV_N] = {FAV_NONE32, FAV_NONE32, FAV_NONE32, FAV_NONE32};
+_Static_assert(FAV_N == 128u, "the initialiser: FAV_N entries");
 static void fav_del(uint32_t kits, uint32_t i);
 static uint8_t fav_dirty;                            /* changed since the settings were written */
 static int8_t fav_at = -1;                           /* the favourite the selected track's sound was loaded from */
@@ -894,7 +869,7 @@ UI_SMALL static void fav_toggle(int add)                      /* KNOB 4 on the P
         for (i = 0; i < FAV_N && fav[i] != FAV_NONE; i++)
             ;
         if (i == FAV_N) {
-            ui_message("FAVS FULL (32)");
+            ui_message("FAVS FULL (128)");
             return;
         }
         fav[i] = (uint16_t)key;
@@ -915,23 +890,22 @@ UI_SMALL static void fav_toggle(int add)                      /* KNOB 4 on the P
  * side record after the sound favourites. Added and removed on the PRESETS page with the drum track selected (KNOB 4,
  * as the sounds); SEQ REC shows them on the pads (ui_pick.c PF_KITS) */
 #define KFAV_NONE 0xFFu
-static uint8_t kfav[FAV_N] = {KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE,
-                              KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE,
-                              KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE,
-                              KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE};
+#define KFAV_NONE8 KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE
+#define KFAV_NONE32 KFAV_NONE8, KFAV_NONE8, KFAV_NONE8, KFAV_NONE8
+static uint8_t kfav[FAV_N] = {KFAV_NONE32, KFAV_NONE32, KFAV_NONE32, KFAV_NONE32};
 /* (mod) each favourite's pad colour (drums.c KL_RGB, 0: its kind's own), kitlay.fcol (sounds) / kcol (kits), a nibble a
  * favourite; they move with the favourite (FAVS page) */
 static uint32_t fav_col(uint32_t kits, uint32_t i)
 {
     const uint8_t *a = kits ? kitlay.kcol : kitlay.fcol;
-    uint32_t c = (uint32_t)(a[(i >> 1) & 15u] >> ((i & 1u) * 4u)) & 15u;
+    uint32_t c = (uint32_t)(a[(i >> 1) % (FAV_N / 2u)] >> ((i & 1u) * 4u)) & 15u;
     return c < KL_NCOL ? c : 0u;
 }
 static void fav_set_col(uint32_t kits, uint32_t i, uint32_t c)
 {
     uint8_t *a = kits ? kitlay.kcol : kitlay.fcol;
     uint32_t sh = (i & 1u) * 4u;
-    a[(i >> 1) & 15u] = (uint8_t)((a[(i >> 1) & 15u] & ~(15u << sh)) | ((c < KL_NCOL ? c : 0u) << sh));
+    a[(i >> 1) % (FAV_N / 2u)] = (uint8_t)((a[(i >> 1) % (FAV_N / 2u)] & ~(15u << sh)) | ((c < KL_NCOL ? c : 0u) << sh));
 }
 static uint32_t fav_n(uint32_t kits)                  /* the favourites set (kits: the drum kits), the first FAV_N */
 {
@@ -990,7 +964,7 @@ UI_SMALL static void kfav_toggle(int add)                     /* KNOB 4 on the P
         for (i = 0; i < FAV_N && kfav[i] < DRUM_KITS; i++)
             ;
         if (i == FAV_N) {
-            ui_message("FAV KITS FULL (32)");
+            ui_message("FAV KITS FULL");
             return;
         }
         kfav[i] = (uint8_t)kit;
@@ -1268,7 +1242,31 @@ UI_SMALL static void preset_go(uint32_t n)                    /* load list index
     ui.force = 1;
 }
 
-/* HOME: what KNOB k edits: the engine's four main parameters; on the drum track
+/* (mod) HOME on a synth track: KNOB 1 the sound's filter cutoff, KNOB 2 its resonance, KNOB 3 the reverb send, KNOB 4
+ * the delay send. Each engine's own cutoff and resonance; where it has none: its brightness for the cutoff (DCW, TONE,
+ * BRIT...) and the track's FILTER (FX > FILTER, low-pass / high-pass) for KNOB 2 */
+static const uint8_t HOME_CR[13][2] = {
+    {P_E4, P_E5},    /* ANALOG: CUT, RES */
+    {P_E4, P_E6},    /* DIGITAL: IDX, FB */
+    {P_E2, P_TFLT},  /* PHASE: DCW */
+    {P_E7, P_TFLT},  /* LOFI: TONE */
+    {P_E4, P_TFLT},  /* SAMPLE: CUT */
+    {P_E0, P_E6},    /* FORMANT: VOWL, Q */
+    {P_E5, P_E6},    /* TRIO: CUT, RES */
+    {P_E3, P_TFLT},  /* DRAWBAR: TOP */
+    {P_E7, P_TFLT},  /* GRAIN: TONE */
+    {P_E2, P_E1},    /* FM6: MLVL, FB */
+    {P_E2, P_TFLT},  /* PHYS: BRIT (PIANO: HARD) */
+    {P_E2, P_E3},    /* NOISE: FREQ, RES */
+    {P_E7, P_TFLT},  /* SLICE: TONE */
+};
+UI_SMALL static uint32_t home_id(uint32_t k)             /* (mod) the synth track's parameter on KNOB k at HOME */
+{
+    k &= 3u;
+    return k == 2u ? P_REV : k == 3u ? P_DLY : HOME_CR[TSEL->eng_req % NENGINES % 13u][k];
+}
+
+/* HOME: what KNOB k edits: (mod) above; on the drum track
  * LEVEL and REV (GLO > DRUMS), PAN and LEN */
 UI_SMALL static const param_desc_t *home_param(uint32_t k, int16_t **vp)
 {
@@ -1283,7 +1281,7 @@ UI_SMALL static const param_desc_t *home_param(uint32_t k, int16_t **vp)
         *vp = &TSEL->p[id];
         return &TP[id];
     }
-    id = ENGINES[TSEL->eng_req % NENGINES]->macro[k & 3u];
+    id = home_id(k);
     *vp = &TSEL->p[id];
     return track_desc(TSEL, id);
 }

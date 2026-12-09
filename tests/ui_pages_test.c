@@ -974,11 +974,11 @@ int main(int argc, char **argv)
             frame(); frame();
             ok &= t->p[P_AMODE] == 1 && t->p[P_ARATE] == 3 && t->p[P_AHOLD] == 1 && t->p[P_AORDER] == 1 && t->nheld == 2;
             for (k = 0; k < NENGINES; k++)
-                if (!strcmp(ENGINES[k]->name, "LOFI"))
+                if (!strcmp(ENGINES[k]->name, "ANALOG"))   /* (mod: Kevin's library) */
                     eng = k;
             if (eng < NENGINES)
                 for (k = 0; k < ENGINES[eng]->npresets; k++)
-                    if (!strcmp(ENGINES[eng]->presets[k].name, "8BIT ARP"))
+                    if (!strcmp(ENGINES[eng]->presets[k].name, "COAST ARP"))
                         pi = k;
             t->p[P_AMODE] = 0;                       /* arp OFF: the preset brings its own */
             frame();
@@ -1030,8 +1030,12 @@ int main(int argc, char **argv)
             mw_filt = 0;
             apply_preset_to(t, ij);
             check(ij != 0xFFu && (mw_filt & 1u), "mod wheel (mod): SOFT BRASS puts it on the filter");
-            apply_preset_to(t, 0);
-            check(!(mw_filt & 1u) && kitlay.rsv[0] == mw_filt, "mod wheel (mod): FAT BASS back to the vibrato, kept in the settings");
+            t->eng_req = t->engine = 0;
+            for (k = 0, ij = 0; k < ENGINES[0]->npresets; k++)
+                if (str_eq(ENGINES[0]->presets[k].name, "MOOG ROUND"))
+                    ij = k;
+            apply_preset_to(t, ij);
+            check(!(mw_filt & 1u) && kitlay.rsv[0] == mw_filt, "mod wheel (mod): MOOG ROUND back to the vibrato, kept in the settings");
             t->eng_req = er, t->engine = e0;
             apply_preset_to(t, 0);
             frame();
@@ -1436,15 +1440,15 @@ int main(int argc, char **argv)
                 check(!kl_valid(&kitlay), "pads: a damaged layout is refused (kitlay_boot: as the kit)");
                 memset(&kitlay, 0, sizeof kitlay); kitlay_dirty = 0;
                 check(kl_rgb(kit, kl_pad_of(kit, 0)) == KL_RGB[1] && kl_rgb(kit, kl_pad_of(kit, 4)) == KL_RGB[7] &&
-                      kl_rgb(kit, kl_pad_of(kit, 11)) == KL_RGB[9] && kl_rgb(DRUM_XK, kl_pad_of(DRUM_XK, 9)) == KL_RGB[5],
+                      kl_rgb(kit, kl_pad_of(kit, 11)) == KL_RGB[9] && kl_rgb(8u, kl_pad_of(8u, 9)) == KL_RGB[5],
                       "pads: by kind in every kit (mod): kicks red, hats cyan, cymbals purple, toms green");
                 kl_set_col(kit, kl_pad_of(kit, 0), 10);
                 check(kl_rgb(kit, kl_pad_of(kit, 0)) == KL_RGB[10], "pads: a colour picked wins over the kind's");
                 memset(&kitlay, 0, sizeof kitlay); kitlay_dirty = 0;
-                {   /* (mod) the added kits: FOLK's tambourine on SHAKER, SNARE 2 a ghost of the snare; BRUSHES synthesised */
+                {   /* (mod) the library: FOLK's tambourine on SHAKER, SNARE 2 a ghost of the snare; BRUSHES synthesised */
                     int16_t k0 = TDRUM->p[P_E0];
-                    uint32_t vi, okf = 0, okg = 0;
-                    TDRUM->p[P_E0] = (int16_t)DRUM_XK;
+                    uint32_t vi, okf = 0, okg = 0, kb = DRUM_SAMPLED + 9u;
+                    TDRUM->p[P_E0] = 8;
                     memset(drums.v, 0, sizeof drums.v);
                     drum_on(LANE_NOTE[13], 100);
                     drum_on(LANE_NOTE[8], 120);
@@ -1452,13 +1456,13 @@ int main(int argc, char **argv)
                         okf |= drums.v[vi].active && drums.v[vi].note == 54u;
                         okg |= drums.v[vi].active && drums.v[vi].note == 38u && drums.v[vi].vel == 41u;
                     }
-                    check(okf && okg && !strcmp(DRUM_KIT_NAMES[DRUM_XK], "FOLK"), "kits (mod): FOLK's tambourine, its ghost snare");
+                    check(okf && okg && !strcmp(DRUM_KIT_NAMES[8], "FOLK"), "kits (mod): FOLK's tambourine, its ghost snare");
                     memset(drums.v, 0, sizeof drums.v);
-                    TDRUM->p[P_E0] = (int16_t)(DRUM_XK + 2u);
+                    TDRUM->p[P_E0] = (int16_t)kb;
                     drum_on(LANE_NOTE[2], 100);
                     for (vi = 0, okf = 0; vi < NDRUM; vi++)
                         okf |= drums.v[vi].active && drums.synth[vi];
-                    check(okf && !strcmp(DRUM_KIT_NAMES[DRUM_XK + 2u], "BRUSHES"), "kits (mod): BRUSHES plays, synthesised");
+                    check(okf && !strcmp(DRUM_KIT_NAMES[kb], "BRUSHES") && DRUM_USR == 32u, "kits (mod): BRUSHES plays, synthesised; 32 in the library");
                     memset(drums.v, 0, sizeof drums.v);
                     TDRUM->p[P_E0] = k0;
                 }
@@ -1743,9 +1747,11 @@ int main(int argc, char **argv)
             pc_req[3] = 3;                                /* PC 2 on the drum channel: kit 2 */
             frame();
             check(TDRUM->p[P_E0] == 2, "MIDI Program Change on the drum channel: kit 2");
-            pc_req[1] = (uint8_t)(tot + 1u);              /* past the end: nothing */
+            pc_bank[1] = (uint8_t)(tot / 128u + 1u);      /* past the end: nothing (mod: the list is past 255 now) */
+            pc_req[1] = 1;
             k = trk[1].eng_req;
             frame();
+            pc_bank[1] = 0;
             check(trk[1].eng_req == k && trk[1].preset == bank_pi[0], "MIDI Program Change past the list: ignored (no wrap)");
             TDRUM->p[P_E0] = k0;
             set_engine_of(&trk[1], e0); apply_preset_to(&trk[1], p0); trk[1].engine = trk[1].eng_req;

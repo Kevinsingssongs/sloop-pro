@@ -36,9 +36,16 @@ int main(void)
     for (k = 0; k < en->npresets; k++)
         if (!strcmp(en->presets[k].name, "NZ ARCADE"))
             pi = k;
-    ok(!strcmp(en->presets[pi].name, "NZ ARCADE"), "NZ ARCADE found");
     e = ENGI_NOISE;
     host_preset(&trk[0], e, pi);
+    if (strcmp(en->presets[pi].name, "NZ ARCADE")) {   /* (mod: Kevin's library has none: its sound set by hand) */
+        static const int16_t ARC[8] = {NZ_LFSR, 0, 127, 0, 127, 112, 0, 84};
+        for (k = 0; k < 8u; k++)
+            trk[0].p[P_E0 + k] = ARC[k];
+        trk[0].p[P_ATK] = 0, trk[0].p[P_DEC] = 80, trk[0].p[P_SUS] = 0, trk[0].p[P_REL] = 50;
+        trk[0].p[P_REV] = trk[0].p[P_DLY] = trk[0].p[P_CHOR] = 0;
+    }
+    ok(trk[0].p[P_E0] == NZ_LFSR && trk[0].p[P_E0 + 7] == 84, "NZ ARCADE's sound");
     trk[0].p[P_VOICE] = V_POLY;
     for (k = 36; k <= 102; k += 3, nn++) {
         trk_all_off(&trk[0]);

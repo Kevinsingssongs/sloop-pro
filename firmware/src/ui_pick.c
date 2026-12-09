@@ -5,13 +5,11 @@
  * (as PRESETS does) and plays a short preview; < > step the pages. KNOB BANK pins it open; a PRESETS
  * turn opens it for PICK_MS. Pad hits never reach the notes while it is up (smk_input.h smk_pad_pick). */
 #define PICK_MS 1500u
-enum { PK_JUNO = 8, PK_DREAM = 9, PK_USER = 10, PK_KITS = 11, PK_FAVS = 12, PK_FKITS = 13, PK_N = 14 };
-static const char *const PICK_KIND[PK_N] = {"BASS", "KEYS", "ORGN", "PAD", "LEAD", "PLCK", "STAB", "FX", "JUNO", "DREAM",
-                                            "USER", "KITS", "FAV SOUNDS", "FAV KITS"};
+enum { PK_USER = 4, PK_KITS = 5, PK_FAVS = 6, PK_FKITS = 7, PK_N = 8 };   /* (mod) 0..3: ui.c BANK's kinds */
+static const char *const PICK_KIND[PK_N] = {"KEYS", "SYNTH", "BASS", "RHYTHM", "USER", "KITS", "FAV SOUNDS", "FAV KITS"};
 static const uint8_t PICK_RGB[PK_N][3] = {         /* a colour a kind (pads and screen) */
-    {255, 40, 40},  {255, 140, 0},  {255, 220, 0}, {40, 220, 80},  {0, 200, 255},
-    {60, 80, 255},  {170, 60, 255}, {255, 60, 170}, {255, 120, 90}, {120, 170, 255}, {220, 210, 170}, {255, 98, 26},
-    {0, 220, 200},  {255, 170, 40}};
+    {255, 140, 0}, {120, 170, 255}, {255, 40, 40}, {150, 255, 60}, {220, 210, 170}, {255, 98, 26},
+    {0, 220, 200}, {255, 170, 40}};
 /* (mod) the favourites on the pads, on the HOME screen: > shows the 16 favourite sounds (PF_SOUNDS), < the 16
  * favourite drum kits (PF_KITS) (ui_input.c). A pad loads it, and the pads go back to playing (pick_close).
  * The favourite sounds load into a synth track: the selected one, else the synth track selected last (pick_syn) */
@@ -67,7 +65,7 @@ static uint32_t pick_kind_of(uint32_t n)
     if (pick_fav)
         return pick_fav == PF_KITS ? PK_FKITS : PK_FAVS;
     if (is_drum(TSEL))
-        return n >= DRUM_USR && n < DRUM_XK ? PK_USER : PK_KITS;   /* (mod: the added kits are kits) */
+        return n >= DRUM_USR ? PK_USER : PK_KITS;
     return n < NBANK ? BANK[n].kind : PK_USER;
 }
 static void pick_name(uint32_t n, char *b)        /* 13 bytes */

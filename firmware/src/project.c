@@ -938,47 +938,21 @@ static void smkset_boot(void)                      /* after the settings (persis
  * not check out (none yet, damaged): every kit as it always was, the effects in the middle */
 static void kitlay_boot(void)
 {
-    static kitlay_t k;                             /* (static: ~1 KB each, off the stack) */
-    static kitlay_v2_t k2;
-    kitlay_v1_t k1;
+    static kitlay_t k;                             /* (static: ~1.3 KB, off the stack) */
     if (st_load(OBJ_KITLAY, &k, sizeof k) == (int)sizeof k && k.magic == KITLAY_MAGIC &&
         k.crc == st_crc32(&k, sizeof k - 4u) && kl_valid(&k)) {
         kitlay = k;
-        memcpy(fav, k.fav, sizeof fav);            /* (all 32: over the side record's first 16) */
+        memcpy(fav, k.fav, sizeof fav);            /* (all of them: over the side record's first 16) */
         memcpy(kfav, k.kfav, sizeof kfav);
-    } else if (memset(&kitlay, 0, sizeof kitlay), st_load(OBJ_KITLAY, &k2, sizeof k2) == (int)sizeof k2 &&
-               k2.magic == KITLAY_MAGIC_V2 && k2.crc == st_crc32(&k2, sizeof k2 - 4u)) {
-        memcpy(kitlay.col, k2.col, sizeof k2.col); /* (LAY2: everything kept, the added kits as they come, LAY3 at
-                                                    * the next save) */
-        memcpy(kitlay.map, k2.map, sizeof k2.map);
-        memcpy(kitlay.rvpan, k2.rvpan, sizeof k2.rvpan);
-        kitlay.dlypan = k2.dlypan, kitlay.chopan = k2.chopan;
-        memcpy(kitlay.rsv, k2.rsv, sizeof k2.rsv);
-        memcpy(kitlay.fav, k2.fav, sizeof k2.fav);
-        memcpy(kitlay.kfav, k2.kfav, sizeof k2.kfav);
-        memcpy(kitlay.fcol, k2.fcol, sizeof k2.fcol);
-        memcpy(kitlay.kcol, k2.kcol, sizeof k2.kcol);
-        if (!kl_valid(&kitlay)) {
-            memset(&kitlay, 0, sizeof kitlay);
-        } else {
-            memcpy(fav, kitlay.fav, sizeof fav);
-            memcpy(kfav, kitlay.kfav, sizeof kfav);
-            kitlay_dirty = 1;
-        }
-        mw_filt = kitlay.rsv[0];
-        return;                                    /* (dirty: written as LAY3 when the settings are next saved) */
-    } else if (memset(&kitlay, 0, sizeof kitlay), st_load(OBJ_KITLAY, &k1, sizeof k1) == (int)sizeof k1 &&
-               k1.magic == KITLAY_MAGIC_V1 && k1.crc == st_crc32(&k1, sizeof k1 - 4u)) {
-        memcpy(kitlay.col, k1.col, sizeof k1.col); /* (LAY1: the layouts and pans kept, the favourites from the side
-                                                    * record, LAY2 at the next save) */
-        memcpy(kitlay.map, k1.map, sizeof k1.map);
-        memcpy(kitlay.rvpan, k1.rvpan, sizeof k1.rvpan);
-        kitlay.dlypan = k1.dlypan, kitlay.chopan = k1.chopan;
-        if (!kl_valid(&kitlay))
-            memset(&kitlay, 0, sizeof kitlay);
+        kitlay_dirty = 0;
+    } else {                                       /* (mod) none, or from before Kevin's library: the favourites, kit
+                                                    * layouts and colours pointed at the factory sounds: start over */
+        memset(&kitlay, 0, sizeof kitlay);
+        memset(fav, 0xFF, sizeof fav);
+        memset(kfav, 0xFF, sizeof kfav);
+        kitlay_dirty = 1;
     }
     mw_filt = kitlay.rsv[0];                       /* (mod) the mod wheel's job on each track */
-    kitlay_dirty = 0;
 }
 static void kitlay_save(void)
 {

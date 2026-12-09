@@ -1688,10 +1688,10 @@ UI_SMALL static void ui_input(void)
             int16_t *vp;
             const param_desc_t *d = home_param(k, &vp);
             *vp = (int16_t)clamp(*vp + accel(EN_K1 + k, s, d->names ? 0 : d->max - d->min), d->min, d->max);   /* (a list: no jumps) */
-            if (!is_drum(TSEL) && p_lockable(ENGINES[TSEL->eng_req % NENGINES]->macro[k & 3u]))
-                ui.lock_par = ENGINES[TSEL->eng_req % NENGINES]->macro[k & 3u];
+            if (!is_drum(TSEL) && p_lockable(home_id(k)))
+                ui.lock_par = (uint8_t)home_id(k);
             if (!is_drum(TSEL))
-                ml_knob(TSEL, ENGINES[TSEL->eng_req % NENGINES]->macro[k & 3u]);   /* MIDI LEARN (2.6) */
+                ml_knob(TSEL, home_id(k));                    /* MIDI LEARN (2.6) */
         } else {
             edit_param(k, s);
         }

@@ -126,15 +126,15 @@ int main(void)
     host_tracks_init();
     song.g[G_DRREV] = 0;
     song.g[G_BPM] = 120;
-    check(DRUM_SYN == DRUM_PAIR + 1u && DRUM_XK == DRUM_SYN + 4u && !strcmp(DRUM_KIT_NAMES[DRUM_SYN], "SYN1") &&
-          !strcmp(DRUM_KIT_NAMES[DRUM_XK - 1u], "SYN4") && !strcmp(DRUM_KIT_NAMES[DRUM_KITS - 1u], "LOFI HOP") && !strcmp(DRUM_KIT_STYLES[DRUM_SYN], "YOUR SYNTH"),
+    check(DRUM_SYN == DRUM_PAIR + 1u && DRUM_KITS == DRUM_SYN + 4u && !strcmp(DRUM_KIT_NAMES[DRUM_SYN], "SYN1") &&
+          !strcmp(DRUM_KIT_NAMES[DRUM_KITS - 1u], "SYN4") && !strcmp(DRUM_KIT_STYLES[DRUM_SYN], "YOUR SYNTH"),
           "the kit list ends with SYN1..SYN4, after USR3+4 (older projects keep their kit)");
     (void)dsu_kit(0);
     ok = 1;
     for (k = 0; k < DSU_N; k++)
         ok &= !memcmp(dsu.k[k].s, DS_KITS[DSU_DEF[k]].s, sizeof dsu.k[k].s) && dsu.k[k].crush == DS_KITS[DSU_DEF[k]].crush &&
               !strncmp(dsu.k[k].name, DS_KITS[DSU_DEF[k]].name, 8) && dsu.k[k].src == DSU_DEF[k];
-    check(ok && !strcmp(DS_KITS[DSU_DEF[0]].name, "808") && !strcmp(DS_KITS[DSU_DEF[3]].name, "TECHNO"),
+    check(ok && !strcmp(DS_KITS[DSU_DEF[0]].name, "LONERISM") && !strcmp(DS_KITS[DSU_DEF[3]].name, "CR78 SUN"),
           "never stored: SYN1..4 = 808, 909, TRAP, TECHNO");
     {
         uint32_t d[DS_LANES], act = 0;
@@ -160,8 +160,8 @@ int main(void)
     /* the editor's commands */
     ed_n = 0;
     ed_dsyn_handle(ED_DSYN_LIST, 0, 0);
-    check(ed_out[0] == DS_NKITS && ed_out[1] == DSU_N && ed_out[2] == 1 && !strcmp((char *)ed_out + 3, "808"),
-          "DSYN_LIST: 32 factory kits, 4 of yours, stored; the names");
+    check(ed_out[0] == DS_NKITS && ed_out[1] == DSU_N && ed_out[2] == 1 && !strcmp((char *)ed_out + 3, "LONERISM"),
+          "DSYN_LIST: the library's synthesised kits, 4 of yours, stored; the names");
     {
         uint8_t a = (uint8_t)(ED_DSYN_USER + 1u), got[DS_LANES * 22u + 2u];
         uint32_t p;
@@ -169,7 +169,7 @@ int main(void)
         ed_dsyn_handle(ED_DSYN_GET, &a, 1);
         p = 2u + (uint32_t)strlen((char *)ed_out + 2) + 1u;
         k = ed_unpack7(ed_out + p, ed_n - p, got, sizeof got);
-        check(ed_out[0] == a && ed_out[1] == 0 && !strcmp((char *)ed_out + 2, "909") && k == sizeof got - 0u &&
+        check(ed_out[0] == a && ed_out[1] == 0 && !strcmp((char *)ed_out + 2, "SLOWRUSH") && k == sizeof got - 0u &&
               got[0] == DS_KITS[1].crush && got[1] == 1 && !memcmp(got + 2, DS_KITS[1].s, sizeof DS_KITS[1].s),
               "DSYN_GET SYN2: name, crush, the kit it came from, its 16 sounds");
         a = 99;
@@ -187,7 +187,7 @@ int main(void)
               "DSYN_PUT a sound of 0xFF bytes: written, every value in range, not stored");
         check(put(2, 16, hdr, 10) == 0 && !memcmp(dsu.k[2].name, "MY KIT\0\0", 8) && dsu.k[2].crush == 0x21 && dsu.k[2].src == 3,
               "DSYN_PUT the name, the crush, its source");
-        check(put(3, 17, &src, 1) == 0 && !memcmp(dsu.k[3].s, DS_KITS[5].s, sizeof dsu.k[3].s) && !strcmp(dsu.k[3].name, "TRAP"),
+        check(put(3, 17, &src, 1) == 0 && !memcmp(dsu.k[3].s, DS_KITS[5].s, sizeof dsu.k[3].s) && !strcmp(dsu.k[3].name, "FRENCH"),
               "DSYN_PUT 17: SYN4 = a copy of a factory kit");
         check(put(4, 0, ff, 22) == 1 && put(0, 0, ff, 21) == 1 && put(0, 18, ff, 1) == 1, "DSYN_PUT: no such kit / part, a short sound: rc 1");
         ed_n = 0;
@@ -260,7 +260,7 @@ int main(void)
     }
     {   /* 2.7, the DRUMS screen's SOUND page: a sound's TUNE and DECAY, on a synthesised kit (808), a sampled one
          * (ACOUSTIC) and SYN1; the editor's audition plays SYN1 as designed */
-        static const char *const KN[3] = {"808", "ACOUSTIC", "SYN1"};
+        static const char *const KN[3] = {"LONERISM", "IMPALA", "SYN1"};
         for (k = 0; k < 3u; k++) {
             uint32_t kit = 0, kk;
             double z0, zu, zd, t0, ts, tl;
@@ -292,7 +292,7 @@ int main(void)
              * (more / fewer zero crossings), the way resampling a sampled kit would. Before 2.7.2 it did nothing. */
             uint32_t kk, kit = 0;
             double z0, zu, zd;
-            for (kk = 0; kk < DRUM_KITS; kk++) if (!strcmp(DRUM_KIT_NAMES[kk], "808")) kit = kk;
+            for (kk = 0; kk < DRUM_KITS; kk++) if (!strcmp(DRUM_KIT_NAMES[kk], "LONERISM")) kit = kk;
             TDRUM->p[P_E0] = (int16_t)kit;
             hit_win = 2205u;                            /* 0.1 s: the hat's burst */
             memset(drum_tune, 0, sizeof drum_tune); memset(drum_dec, 0, sizeof drum_dec);
