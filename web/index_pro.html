@@ -85,6 +85,8 @@
     <label class="m"><input type="radio" name="model" value="SMK-37 Elite"> SMK-37 Elite</label>
     <label class="m"><input type="radio" name="model" value="MKE-P37"> MKE-P37</label>
   </fieldset>
+  <p class="small"><button id="ownfw" class="ed" type="button" data-t="ownFw"></button>
+    <input type="file" id="fwfile" accept=".fwsc" hidden> <span id="ownname"></span></p>
   <label class="ck"><input type="checkbox" id="risk"> <span data-t="risk"></span></label>
   <p><button id="go" disabled data-t="install"></button></p>
   <p id="device"></p>
@@ -154,6 +156,7 @@ const TEXT = {
     fm1confirm: "Ce paquet est pour le FM-1 : rien n'a été écrit.",
     fm1pkg: "Ce paquet est pour le FM-1 : rien n'a été écrit.", board: "Ce paquet n'est pas pour cette carte : rien n'a été écrit.",
     badpkg: "Le fichier à installer est endommagé. Rechargez la page.",
+    ownFw: "Installer un fichier de cet ordinateur (.fwsc)…", ownReady: "Prêt : votre fichier ", ownBad: "Ce fichier n'est pas un SLOOP Pro pour ce clavier : ",
     leave: "Écriture en cours. Ne fermez pas la page.",
     device: "Appareil : ", pkgFor: " → paquet ",
     license: "GPL-3.0, sans garantie. Source :",
@@ -200,6 +203,7 @@ const TEXT = {
     fm1confirm: "This package is for the FM-1: nothing was written.",
     fm1pkg: "This package is for the FM-1: nothing was written.", board: "This package is not for this board: nothing was written.",
     badpkg: "The file to install is damaged. Reload the page.",
+    ownFw: "Install a file from this computer (.fwsc)…", ownReady: "Ready: your file ", ownBad: "This file is not SLOOP Pro for this keyboard: ",
     leave: "Writing. Do not close the page.",
     device: "Device: ", pkgFor: " → package ",
     license: "GPL-3.0, no warranty. Source:",
@@ -246,6 +250,7 @@ const TEXT = {
     fm1confirm: "これは FM-1 用のパッケージです。何も書き込んでいません。",
     fm1pkg: "これは FM-1 用のパッケージです。何も書き込んでいません。", board: "このボード用のパッケージではありません。何も書き込んでいません。",
     badpkg: "インストールするファイルが壊れています。ページを再読み込みしてください。",
+    ownFw: "このコンピューターのファイルをインストール（.fwsc）…", ownReady: "準備完了：あなたのファイル ", ownBad: "このキーボード用の SLOOP Pro ではありません：",
     leave: "書き込み中です。ページを閉じないでください。",
     device: "機器: ", pkgFor: " → パッケージ ",
     license: "GPL-3.0、無保証。ソース:",
@@ -321,6 +326,25 @@ window.addEventListener("beforeunload", (e) => { if (writing) { e.preventDefault
     lockAll(writing);
   } catch (e) { sayK("loadfail", e.message, "bad"); }
 })();
+
+/* a package of your own (a private build: not on this site): it replaces the site's packages until the page reloads;
+   the same checks at the keyboard (its model, refused on an FM-1 or another device) */
+$("ownfw").addEventListener("click", () => { if (!writing) $("fwfile").click(); });
+$("fwfile").addEventListener("change", async () => {
+  const f = $("fwfile").files[0];
+  $("fwfile").value = "";
+  if (!f || writing) return;
+  try {
+    const pkg = new Uint8Array(await f.arrayBuffer());
+    const product = productOf(pkg);
+    if (!product || !/^(SMK-37|MKE-P37)/i.test(product)) { sayK("ownBad", f.name, "bad"); return; }
+    images.clear();
+    images.set(product, logicalImage(pkg));
+    $("ownname").textContent = f.name;
+    sayK("ownReady", `${f.name} (${product.split("_")[0]})`);
+    lockAll(writing);
+  } catch (e) { sayK("ownBad", `${f.name} (${e.message})`, "bad"); }
+});
 
 let total = 74 + 1256;                             /* reads: step 1, step 2 (head + the SMK-37's app area) */
 const step = (k, a) => {
