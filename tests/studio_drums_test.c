@@ -63,6 +63,29 @@ int main(int argc,char **argv)
         }
         memset(drum_pan,0,sizeof drum_pan);
     }
+    /* (mod) the reverb PAN of a track (kitlay.rvpan): the drums' reverb right, its tail louder right than left; left, the
+     * other way; in the middle as before (both sides alike in energy). And the delay / chorus returns' PAN */
+    {
+        int32_t pv[3]={7,-7,0}; uint32_t c;
+        for(c=0;c<3u;c++){
+            uint64_t el=0,er=0;
+            host_tracks_init();memset(&drums,0,sizeof drums);drums.set=-2;
+            memset(&kitlay,0,sizeof kitlay);
+            song.g[G_DRREV]=127;song.g[G_RSIZE]=100;song.playing=0;
+            kitlay.rvpan[TRK_DRUM]=(int8_t)pv[c];
+            drum_on(38,120);
+            for(j=0;j<FS*2u/CTL;j++){
+                mix_block(out,CTL);
+                if(j>FS/4u/CTL)                       /* (the tail: after the snare itself) */
+                    for(k=0;k<CTL;k++){int32_t L=out[2u*k],R=out[2u*k+1u];el+=(uint64_t)((int64_t)L*L);er+=(uint64_t)((int64_t)R*R);}
+            }
+            fprintf(stderr,"reverb pan %d: L %llu R %llu\n",pv[c],(unsigned long long)el,(unsigned long long)er);
+            if(c==0)assert(er>el*4u && el>0);
+            if(c==1)assert(el>er*4u && er>0);
+            if(c==2)assert(el*2u>er && er*2u>el);
+        }
+        memset(&kitlay,0,sizeof kitlay);
+    }
     /* LIVE metronome (seq.c click_tick): 120 BPM, 2 s = 4 beats; REC mode clicks only while a
      * track records, ON always while playing, OFF never; the first beat of the bar is louder */
     for(v=0;v<4;v++) {

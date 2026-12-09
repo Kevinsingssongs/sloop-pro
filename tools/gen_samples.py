@@ -65,6 +65,8 @@ EXTRA_PRESETS = [
     ("PIANO", "DUSTY PNO", [0, 0, 34, 0, 96, 0, 24, 0], (0, 98, 0, 52), 0, (0, 8, 10, 22), ()),
     ("PIANO", "LOFI KEYS", [0, 0, 45, 0, 78, 0, 30, 0], (0, 108, 0, 60), 0, (0, 30, 18, 34), ("P_LD_PIT", 1, "P_LRATE", 38)),
     ("BASS", "DEEP BASS", [0, -12, 0, 0, 90, 0, 40, 0], (0, 127, 127, 30), 1, (0, 0, 0, 0), ()),
+    # (mod) a felt piano: the grand, very dark (CUT), a soft start, a long decay into a long release, room around it
+    ("PIANO", "FELT PIANO", [0, 0, 0, 0, 52, 0, 0, 0], (6, 124, 30, 96), 0, (0, 14, 0, 46), ()),
 ]
 
 KIT_BASE = 53                     # F3, the lowest FM-1 key

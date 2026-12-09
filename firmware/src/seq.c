@@ -2609,8 +2609,11 @@ static void ext_keys_block(void)
                 lk_push(KB_PADSTEP, k - SMK_EXT_STEP, v != 0u);
             continue;
         }
-        if (k >= SMK_EXT_PAD) {                           /* DRUM KIT: a pad, its lane */
-            pad_drum(k - SMK_EXT_PAD, v);
+        if (k >= SMK_EXT_PAD) {                           /* DRUM KIT: a pad, its lane (mod: the kit's layout) */
+            uint32_t pc = (k - SMK_EXT_PAD) & 15u;
+            if (v)
+                kl_hit = (uint8_t)(pc + 1u);              /* (the DRUMS PADS page picks the pad hit) */
+            pad_drum(kl_lane(drum_kit(), pc), v);
             continue;
         }
         if (k >= FM1_NKEY)

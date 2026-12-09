@@ -15,6 +15,14 @@ static const uint16_t REV_AP[2] = {556, 441};
 static int16_t rev_line[1559 + 1931 + 2389 + 2791 + REV_MOD + 2] __attribute__((section(".lowram")));   /* (the pool is
                                                                       * full; .lowram: the SRAM below the RAM region, app.ld) */
 static int16_t rev_ap[556 + 441] __attribute__((section(".pool")));
+/* (mod) each track's reverb PAN (drums.c kitlay.rvpan): the sends' side (right minus left) through diffusers of their own,
+ * the same as the sends' (linear: diff(M) +- diff(S) = diff(M +- S)), then the left lines take M - S, the right ones
+ * M + S. All in the middle: nothing runs, the reverb bit for bit as before */
+static int16_t rev_ap2[556 + 441];
+static uint16_t rev_ap2_i[2];
+static uint32_t rev_side_run;            /* blocks left to run the side's diffusers (they ring out after the last side) */
+static int64_t rev_em, rev_es;           /* the sends' energy and their side's share, decaying as a tail (the return's
+                                          * balance: the lines mix left and right within a few echoes) */
 static struct {
     uint32_t dly_w, cho_w, cho_ph, rev_ph;
     int32_t dly_lp;
@@ -222,10 +230,40 @@ static uint32_t delay_samples(void)
 /* process the three buses for one block; sends in, wet out (stereo). The LFOs (chorus, reverb line)
  * are computed per block and ramped: no sine per sample */
 #define HALF0(v) ((v) >= 0 ? (v) >> 1 : -(-(v) >> 1))   /* v / 2 towards zero */
-static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t *rev_in, int32_t *wet_l,
-                     int32_t *wet_r, uint32_t n)
+static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t *rev_in, const int32_t *rev_side,
+                     int32_t *wet_l, int32_t *wet_r, uint32_t n)
 {
-    uint32_t i, k, dl = delay_samples();
+    uint32_t i, k, dl = delay_samples(), side = 0;
+    int32_t dpl = 32767, dpr = 32767, cpl = 32767, cpr = 32767;   /* (mod) the delay's and the chorus' return, panned */
+    if (kitlay.dlypan > 0) dpl = 32767 * (7 - kitlay.dlypan) / 7;
+    if (kitlay.dlypan < 0) dpr = 32767 * (7 + kitlay.dlypan) / 7;
+    if (kitlay.chopan > 0) cpl = 32767 * (7 - kitlay.chopan) / 7;
+    if (kitlay.chopan < 0) cpr = 32767 * (7 + kitlay.chopan) / 7;
+    for (i = 0; rev_side && i < n && !side; i++)
+        side = rev_side[i] != 0;
+    if (side)
+        rev_side_run = 400;                             /* (~0.3 s: the side's diffusers ring out, then rest at zero) */
+    else if (rev_side_run)
+        rev_side_run--;
+    int32_t rbl = 32767, rbr = 32767;                   /* (mod) the reverb return's balance, from where its sends are */
+    if (side || rev_es) {
+        int64_t em = 0, es = 0;
+        for (i = 0; i < n; i++) {
+            int32_t m = rev_in[i] >> 4, d = rev_side ? rev_side[i] >> 4 : 0;
+            em += (int64_t)m * m;
+            es += (int64_t)d * m;
+        }
+        rev_em += em - (rev_em >> 9);                   /* (~0.37 s a 1/e: the tail's own pace) */
+        rev_es += es - (rev_es >> 9);
+        if (rev_em > 0) {
+            int64_t b = rev_es * 32767 / rev_em;
+            int32_t bal = (int32_t)(b > 32767 ? 32767 : b < -32767 ? -32767 : b);
+            if (bal > 0) rbl = 32767 - bal;
+            if (bal < 0) rbr = 32767 + bal;
+        }
+        if (!side && rev_es && (rev_es < 0 ? -rev_es : rev_es) < 16)
+            rev_es = 0, rev_em = 0;                     /* (no side left: back to the plain reverb) */
+    }
     int32_t fb = song.g[G_DFDBK] * 230, col = 2000 + song.g[G_DCOLOR] * 240;
     if (thr_dly && fb < 89 * 230)                       /* ECHO THROW: FDBK at least 70 %, gliding with it (2.6) */
         fb += ((89 * 230 - fb) * thr_dly) >> 15;
@@ -258,6 +296,8 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
             int32_t d0 = cho_buf[(fx.cho_w - i1) & (CHO_LEN - 1u)], d1 = cho_buf[(fx.cho_w - i1 - 1u) & (CHO_LEN - 1u)];
             yl = (c0 + (((c1 - c0) * (r0 & 255)) >> 8)) << 1;
             yr = (d0 + (((d1 - d0) * (r1 & 255)) >> 8)) << 1;
+            if (cpl < 32767) yl = mulq15(yl, cpl);      /* (mod) CHO PAN */
+            if (cpr < 32767) yr = mulq15(yr, cpr);
         }
         fx.cho_w++;
         /* delay with a low-passed feedback (in the middle) */
@@ -267,8 +307,8 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
             (int16_t)clamp((dly_in[i] >> 1) + mulq15(fx.dly_lp, fb), -32768, 32767);
         fx.dly_w++;
         x = mulq15(x << 1, dmix);
-        yl += x;
-        yr += x;
+        yl += dpl < 32767 ? mulq15(x, dpl) : x;         /* (mod) DLY PAN: the echoes left / right, still one line */
+        yr += dpr < 32767 ? mulq15(x, dpr) : x;
         /* reverb: two diffusers, then the four lines */
         a = mulq15(rev_in[i], 13000);
         {
@@ -281,6 +321,20 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
                     fx.ap_i[k] = 0;
                 c += REV_AP[k];
             }
+        }
+        int32_t aL = a, aR = a;                         /* (mod) the reverb's PAN: the left and right lines' input */
+        if (rev_side_run) {
+            int16_t *c = rev_ap2;
+            int32_t as = rev_side ? mulq15(rev_side[i], 13000) : 0;
+            for (k = 0; k < 2u; k++) {
+                int32_t b = c[rev_ap2_i[k]], v = as + (b >> 1);
+                c[rev_ap2_i[k]] = (int16_t)clamp(v, -32768, 32767);
+                as = b - (v >> 1);
+                if (++rev_ap2_i[k] >= REV_AP[k])
+                    rev_ap2_i[k] = 0;
+                c += REV_AP[k];
+            }
+            aL = a - as, aR = a + as;
         }
         {
             int16_t *c = rev_line;
@@ -299,24 +353,34 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
                 fx.line_lp[1] += mulq15(((d0 + d1) >> 1) - fx.line_lp[1], lpk);
                 fx.line_lp[2] += mulq15(((s0 - s1) >> 1) - fx.line_lp[2], lpk);
                 fx.line_lp[3] += mulq15(((d0 - d1) >> 1) - fx.line_lp[3], lpk);
-                c[fx.line_i[0]] = (int16_t)clamp(mulq15(fx.line_lp[0], g) + a, -32768, 32767);
-                c[B1 + fx.line_i[1]] = (int16_t)clamp(mulq15(fx.line_lp[1], g) - a, -32768, 32767);
-                c[B2 + fx.line_i[2]] = (int16_t)clamp(mulq15(fx.line_lp[2], g) + a, -32768, 32767);
-                c[B3 + fx.line_i[3]] = (int16_t)clamp(mulq15(fx.line_lp[3], g) - a, -32768, 32767);
+                c[fx.line_i[0]] = (int16_t)clamp(mulq15(fx.line_lp[0], g) + aL, -32768, 32767);
+                c[B1 + fx.line_i[1]] = (int16_t)clamp(mulq15(fx.line_lp[1], g) - aR, -32768, 32767);
+                c[B2 + fx.line_i[2]] = (int16_t)clamp(mulq15(fx.line_lp[2], g) + aL, -32768, 32767);
+                c[B3 + fx.line_i[3]] = (int16_t)clamp(mulq15(fx.line_lp[3], g) - aR, -32768, 32767);
             } else {                                    /* FREEZE: a loop gain of exactly 1, so no rounding that
                                                          * leans one way (a DC that would grow while held): the
                                                          * halves towards zero, no damping or gain multiply */
                 fx.line_lp[0] = HALF0(s0 + s1), fx.line_lp[1] = HALF0(d0 + d1);
                 fx.line_lp[2] = HALF0(s0 - s1), fx.line_lp[3] = HALF0(d0 - d1);
-                c[fx.line_i[0]] = (int16_t)clamp(fx.line_lp[0] + a, -32768, 32767);
-                c[B1 + fx.line_i[1]] = (int16_t)clamp(fx.line_lp[1] - a, -32768, 32767);
-                c[B2 + fx.line_i[2]] = (int16_t)clamp(fx.line_lp[2] + a, -32768, 32767);
-                c[B3 + fx.line_i[3]] = (int16_t)clamp(fx.line_lp[3] - a, -32768, 32767);
+                c[fx.line_i[0]] = (int16_t)clamp(fx.line_lp[0] + aL, -32768, 32767);
+                c[B1 + fx.line_i[1]] = (int16_t)clamp(fx.line_lp[1] - aR, -32768, 32767);
+                c[B2 + fx.line_i[2]] = (int16_t)clamp(fx.line_lp[2] + aL, -32768, 32767);
+                c[B3 + fx.line_i[3]] = (int16_t)clamp(fx.line_lp[3] - aR, -32768, 32767);
             }
             if (++fx.line_i[0] >= L0) fx.line_i[0] = 0;
             if (++fx.line_i[1] >= REV_LINE[1]) fx.line_i[1] = 0;
             if (++fx.line_i[2] >= REV_LINE[2]) fx.line_i[2] = 0;
             if (++fx.line_i[3] >= REV_LINE[3]) fx.line_i[3] = 0;
+        }
+        if (rbl < 32767 || rbr < 32767) {              /* (mod) the reverb's PAN: its return balanced too */
+            int32_t rl = o0 + o2, rr = o1 - o3;
+            if (rbl < 32767) rl = mulq15(rl, rbl);
+            if (rbr < 32767) rr = mulq15(rr, rbr);
+            wet_l[i] = yl + rl;
+            wet_r[i] = yr + rr;
+            rev_l[i] = rl;
+            rev_r[i] = rr;
+            continue;
         }
         wet_l[i] = yl + o0 + o2;
         wet_r[i] = yr + o1 - o3;
@@ -332,7 +396,8 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
  * added before the buses: integer sums commute, so the output is the same, bit for bit, whatever the split
  * (tests/regress.c gives the golden hashes under every mode of the host double: tests/cpu1_modes.sh). */
 static void events_block(uint32_t n);                    /* seq.c */
-typedef struct { int32_t l[CTL], r[CTL], sc[CTL], sd[CTL], sr[CTL]; } mixacc_t;   /* dry L, R; chorus, delay, reverb sends */
+typedef struct { int32_t l[CTL], r[CTL], sc[CTL], sd[CTL], sr[CTL], ss[CTL]; } mixacc_t;   /* dry L, R; chorus, delay, reverb
+                                                                        * sends; (mod) the reverb sends' side (its PAN) */
 static mixacc_t acc[2] __attribute__((section(".lowram")));          /* core 0's, core 1's (.lowram: app.ld, main.c) */
 static int32_t wet_l[CTL], wet_r[CTL];
 static int32_t part_buf[2][CTL] __attribute__((section(".lowram")));   /* a part's scratch, one per core */
@@ -710,6 +775,7 @@ static void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)
         int32_t lvl = expr_gain(LEVEL_Q12[t->p[P_LEVEL] ? clamp(t->p[P_LEVEL] + t->p[P_ED_FX], 1, 127) : 0], (uint32_t)(t - trk)), pan = t->p[P_PAN];   /* (+ the sound's trim: 1/2 dB steps, as LEVEL's) */
         int32_t gl = 4096 - (pan > 0 ? pan * 64 : 0), gr = 4096 + (pan < 0 ? pan * 64 : 0);
         int32_t c = t->p[P_CHOR] * 258, d = send_thr(t->p[P_DLY] * 258, thr_dly), r = send_thr(t->p[P_REV] * 258, thr_rev);
+        int32_t rs = r * kitlay.rvpan[(uint32_t)(t - trk) % NTRK] / 7;   /* (mod) the reverb send's side: its PAN */
         int32_t pk = t->peak;
         int32_t xmax = c > d ? c : d;
         int32_t ga = mulq15(g0, duck.g0), gb = mulq15(g1, duck.g1);   /* mute x duck, ramped over the block */
@@ -752,6 +818,8 @@ static void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)
                 mx->sd[i] += mulq15(xs, d);
             if (r)
                 mx->sr[i] += mulq15(xs, r);
+            if (rs)
+                mx->ss[i] += mulq15(xs, rs);
             gl = gl0 + ((dgl * (int32_t)i) >> CTL_LOG2), gr = gr0 + ((dgr * (int32_t)i) >> CTL_LOG2);   /* (2.7) */
             mx->l[i] += (x * (gl >> 4) + 128) >> 8;     /* (x may pass 2^19: PAN's Q12 to Q8, exact at rest: 64 a step;
                                                          * #4: x >> 4 floored the part to 16 LSB) */
@@ -862,6 +930,7 @@ static void mix_drums(uint32_t n, mixacc_t *mx)
     tsvf_t fc;
     djf_t *f = &tflt[TRK_DRUM];
     int flt;
+    int32_t dp = kitlay.rvpan[TRK_DRUM];                 /* (mod) */
     drums.a0 = TDRUM->att;                              /* the drum track's mute / solo fade */
     drums.a1 = 32767 - gain_next(TDRUM);
     flt = n <= CTL && djf_block(f, TDRUM->p[P_TFLT], &fc, tflt_reso());   /* the drum track's FILTER */
@@ -882,7 +951,16 @@ static void mix_drums(uint32_t n, mixacc_t *mx)
             mx->r[i] += dr[i];
             mx->sr[i] += dv[i];
             mx->sd[i] += dd[i];
+            if (dp)
+                mx->ss[i] += dv[i] * dp / 7;              /* (mod) the drums' reverb PAN */
         }
+    } else if (dp && n <= CTL) {                         /* (mod) the drums' reverb PAN: their share of the send */
+        static int32_t sr0[CTL];
+        for (i = 0; i < n; i++)
+            sr0[i] = mx->sr[i];
+        slicer_drums(mx->l, mx->r, mx->sr, mx->sd, n);
+        for (i = 0; i < n; i++)
+            mx->ss[i] += (mx->sr[i] - sr0[i]) * dp / 7;
     } else {
         slicer_drums(mx->l, mx->r, mx->sr, mx->sd, n);   /* drums_render, through the SLICER when on */
     }
@@ -1200,7 +1278,7 @@ static void mix_block(int32_t *out, uint32_t n)
     uint32_t i, c1;
     int32_t m0, m1, *mix_l = acc[0].l, *mix_r = acc[0].r;
     for (i = 0; i < n; i++)
-        acc[0].l[i] = acc[0].r[i] = acc[0].sc[i] = acc[0].sd[i] = acc[0].sr[i] = 0;
+        acc[0].l[i] = acc[0].r[i] = acc[0].sc[i] = acc[0].sd[i] = acc[0].sr[i] = acc[0].ss[i] = 0;
     {   /* REV / ECHO THROW (2.6): the sends glide to full and back over ~12 ms (17 blocks); set before the hand-off:
          * the units on both cores read them (send_thr) */
         uint32_t q = thr_req | thr_ed;                  /* (2.7: the editor's LIVE page too) */
@@ -1212,7 +1290,7 @@ static void mix_block(int32_t *out, uint32_t n)
     c1 = cpu1_on() ? units_split() : 0;                 /* core 1's units this block */
     if (c1) {
         for (i = 0; i < n; i++)
-            acc[1].l[i] = acc[1].r[i] = acc[1].sc[i] = acc[1].sd[i] = acc[1].sr[i] = 0;
+            acc[1].l[i] = acc[1].r[i] = acc[1].sc[i] = acc[1].sd[i] = acc[1].sr[i] = acc[1].ss[i] = 0;
         if (!cpu1_run(cpu1_units_job, c1 | n << 8))
             c1 = 0;
     }
@@ -1224,7 +1302,7 @@ static void mix_block(int32_t *out, uint32_t n)
         if (late) {                                     /* core 1 did not finish in time: held from now on (cpu1.h);
                                                          * its units here, once (what it half did is this block's glitch) */
             for (i = 0; i < n; i++)
-                acc[1].l[i] = acc[1].r[i] = acc[1].sc[i] = acc[1].sd[i] = acc[1].sr[i] = 0;
+                acc[1].l[i] = acc[1].r[i] = acc[1].sc[i] = acc[1].sd[i] = acc[1].sr[i] = acc[1].ss[i] = 0;
             cpu1_units_job(c1 | n << 8);
         }
         for (i = 0; i < n; i++) {
@@ -1233,12 +1311,13 @@ static void mix_block(int32_t *out, uint32_t n)
             acc[0].sc[i] += acc[1].sc[i];
             acc[0].sd[i] += acc[1].sd[i];
             acc[0].sr[i] += acc[1].sr[i];
+            acc[0].ss[i] += acc[1].ss[i];
         }
     }
     texture_mix(mix_l, mix_r, n);                       /* GLO > TEXTURE (2.6): the bed, dry; after both cores' units
                                                          * (what it adds does not depend on them: the same sum) */
     punch_freeze_feed(acc[0].sr, mix_l, mix_r, n);     /* punch-in FREEZE: the whole dry mix into the held reverb */
-    fx_buses(acc[0].sc, acc[0].sd, acc[0].sr, wet_l, wet_r, n);
+    fx_buses(acc[0].sc, acc[0].sd, acc[0].sr, acc[0].ss, wet_l, wet_r, n);
     for (i = 0; i < n; i++) {
         mix_l[i] += wet_l[i];
         mix_r[i] += wet_r[i];

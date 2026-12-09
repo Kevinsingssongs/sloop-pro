@@ -398,10 +398,13 @@ UI_SMALL static void ui_leds(void)
             }
         } else if (smk_pad_drums) {                /* DRUM KIT: the kit in the drum track's colour, a pad a sound: lit
                                                     * while it sounds or is held, the others dim (never dark) */
-            const uint8_t *dc = PAL[TRK_DRUM % NTRK];
-            uint32_t snd = keys_sounding(TDRUM);
-            for (c = 0; c < 16u; c++) {
-                if (((snd >> key_of_white(c)) & 1u) || ((pad_drum_on >> c) & 1u))
+            uint32_t snd = keys_sounding(TDRUM), kit = drum_kit();
+            for (c = 0; c < 16u; c++) {               /* (mod) each pad its kit layout's colour and sound */
+                uint32_t ln = kl_lane(kit, c);
+                const uint8_t *dc = KL_RGB[kl_col(kit, c)];
+                if (on_drum_page() && drum_page == 3u && c == kl_sel && ((fm1_ms >> 8) & 1u))
+                    padled_set(SMK_PAD_OF_WHITE(c), 200, 200, 200);   /* (the PADS page: the pad picked blinks) */
+                else if (((snd >> key_of_white(ln)) & 1u) || ((pad_drum_on >> ln) & 1u))
                     padled_set(SMK_PAD_OF_WHITE(c), dc[0], dc[1], dc[2]);
                 else
                     padled_set(SMK_PAD_OF_WHITE(c), (uint8_t)(dc[0] * 3u >> 3), (uint8_t)(dc[1] * 3u >> 3), (uint8_t)(dc[2] * 3u >> 3));
@@ -690,6 +693,16 @@ UI_SMALL static void project_new(void)
     ui.force = 1;
 }
 
+UI_SMALL static void fxpan_turn(uint32_t slot, int32_t steps)
+{
+    int8_t *p = slot == 1u ? &kitlay.rvpan[song.sel % NTRK] : slot == 2u ? &kitlay.dlypan : &kitlay.chopan;
+    int8_t v = (int8_t)clamp(*p + steps, -7, 7);
+    if (v != *p) {
+        *p = v;
+        kitlay_dirty = 1;
+        settings_later = 1;
+    }
+}
 UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
 {
     int16_t *vp;
@@ -699,6 +712,10 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
     int32_t v;
     if (is_drum(TSEL) && !page_for_drum(pg))
         return;                                           /* "DRUM TRACK": nothing to edit here */
+    if (slot && fxpan_page(pg)) {                         /* (mod) FX > FILTER: the effects' PANs */
+        fxpan_turn(slot, steps);
+        return;
+    }
     if (pg->scope == SC_STEP) {
         step_edit(slot, steps);
         return;
@@ -984,8 +1001,8 @@ UI_SMALL static void layer_tap(uint32_t layer)
         break;
     case LY_ERASE:
     case LY_STEP:
-        if (on_drum_page()) {                             /* DRUMS: GRID -> KIT -> SOUND (2.7) */
-            drum_page = (uint8_t)((drum_page + 1u) % 3u);
+        if (on_drum_page()) {                             /* DRUMS: GRID -> KIT -> SOUND (2.7) -> PADS (mod) */
+            drum_page = (uint8_t)((drum_page + 1u) % DRUM_PAGES);
             ui.force = 1;
             break;
         }
@@ -1322,8 +1339,13 @@ UI_SMALL static void ui_input(void)
     if (pressed & (1u << SMK_BTN_LEFT | 1u << SMK_BTN_RIGHT)) {   /* < >: SEQ held: the step pages; the visualiser:
                                                                 * its style; else the pages, as SELECT (never the tempo) */
         int32_t d = (pressed >> SMK_BTN_RIGHT) & 1u ? 1 : -1;
-        if (pick_shown())
+        if (pick_fav && pick_shown())                     /* (mod) the favourites up: the same arrow closes them, the
+                                                         * other one shows the other favourites */
+            pick_fav_open(d > 0 ? PF_SOUNDS : PF_KITS);
+        else if (pick_shown())
             pick_turn(d);
+        else if (ui.home && !ui.menu && ui.layer == LY_PLAY && !vis_shown() && !smk_pad_steps && !fb_shown())
+            pick_fav_open(d > 0 ? PF_SOUNDS : PF_KITS);  /* (mod) the HOME screen: > the favourite sounds, < the kits */
         else if (fb_shown())                              /* the FADER BANK screen: the banks */
             fb_set(smk_fbank + (d > 0 ? 1u : FB_N - 1u));
         else
@@ -1373,9 +1395,9 @@ UI_SMALL static void ui_input(void)
     int32_t s;
     int layered;
 #if BOARD_SMK37
-    if (pressed & 1u << SMK_BTN_KNOB_BANK) {            /* KNOB BANK: pins the pad picker open / closes it */
-        fb_close();                                     /* (the FADER BANK screen goes: one at a time) */
-        pick_pin_toggle();
+    if (pressed & 1u << SMK_BTN_KNOB_BANK) {            /* (mod) KNOB BANK: tap tempo (two taps or more; with FADER BANK
+                                                         * held: the pads' mode, above). Was: pins the pad picker */
+        tap_tempo();
         ui.force = 1;
     }
     {
@@ -1386,32 +1408,6 @@ UI_SMALL static void ui_input(void)
     }
     if (!is_drum(TSEL))
         pick_syn = song.sel;                            /* (mod) the synth track the favourite sounds go to */
-    if (!ui.menu) {   /* (mod) SEQ PLAY tapped: the favourite sounds on the pads; SEQ REC tapped: the favourite drum kits
-                       * (ui_pick.c pick_fav_open). Held 0.6 s: PLAY / REC as before (start / stop, record arm / off) */
-        static uint32_t fp_t0[2];
-        static uint8_t fp_down[2];
-        uint32_t i, bb[2];
-        bb[0] = 1u << panel.btn[B_PLAY];
-        bb[1] = 1u << panel.btn[B_REC];
-        for (i = 0; i < 2u; i++) {
-            if (pressed & bb[i]) {
-                pressed &= ~bb[i];
-                fp_down[i] = 1;
-                fp_t0[i] = fm1_ms;
-            } else if (fp_down[i] && !(fm1_in.buttons & bb[i])) {     /* let go before 0.6 s: a tap */
-                fp_down[i] = 0;
-                fb_close();
-                pick_fav_open(i ? PF_KITS : PF_SOUNDS);
-            } else if (fp_down[i] && fm1_ms - fp_t0[i] >= 600u) {     /* held: the button's own job */
-                fp_down[i] = 0;
-                if (i)
-                    rec_toggle();
-                else if (!ft_owns_press())
-                    transport_req = song.playing ? 2 : 1;
-                ui.force = 1;
-            }
-        }
-    }
     if (home == BT_TAP && (fb_shown() || pick_shown())) {   /* PATCH tapped: closes the FADER BANK screen / picker */
         if (fb_shown())
             fb_close();

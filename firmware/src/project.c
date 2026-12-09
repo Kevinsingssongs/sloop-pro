@@ -934,6 +934,27 @@ static void smkset_boot(void)                      /* after the settings (persis
     }
     memset(&smkset_saved, 0, sizeof smkset_saved); /* (written at the next save) */
 }
+/* (mod) the kits' pad layouts and the effects' pans (drums.c kitlay): their own object, a magic and a CRC; one that does
+ * not check out (none yet, damaged): every kit as it always was, the effects in the middle */
+static void kitlay_boot(void)
+{
+    kitlay_t k;
+    if (st_load(OBJ_KITLAY, &k, sizeof k) == (int)sizeof k && k.magic == KITLAY_MAGIC &&
+        k.crc == st_crc32(&k, sizeof k - 4u) && kl_valid(&k))
+        kitlay = k;
+    else
+        memset(&kitlay, 0, sizeof kitlay);
+    kitlay_dirty = 0;
+}
+static void kitlay_save(void)
+{
+    if (!kitlay_dirty)
+        return;
+    kitlay.magic = KITLAY_MAGIC;
+    kitlay.crc = st_crc32(&kitlay, sizeof kitlay - 4u);
+    if (st_save(OBJ_KITLAY, &kitlay, sizeof kitlay) == 0)
+        kitlay_dirty = 0;
+}
 static void smkset_save(void)
 {
     smkset_t s;
@@ -1030,6 +1051,7 @@ UI_SMALL static void persist_boot(void)                    /* before settings_in
     wcal_boot();                                   /* SMK-37: the wheels' calibration */
     daw_boot();                                    /* SMK-37: DAW mode */
     smkset_boot();                                 /* SMK-37: the HOME menu's own settings */
+    kitlay_boot();                                 /* (mod) the kits' pad layouts, the effects' pans */
 #endif
     up_boot();                                     /* user presets */
     fm6_bank_boot();                               /* the FM6 patch bank (fm6_bank.c) */
@@ -1192,6 +1214,7 @@ UI_SMALL static void settings_save(void)
     wcal_save();
     daw_save();
     smkset_save();
+    kitlay_save();                                 /* (mod) */
 #endif
     {
         uint8_t mp[MIDI_PART];

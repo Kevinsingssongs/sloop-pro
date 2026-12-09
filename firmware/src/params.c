@@ -455,6 +455,13 @@ static int page_for_drum(const page_t *pg)
                                                        * track's filter: the drums have it since 2.4, the page was
                                                        * greyed "DRUM TRACK") */
 }
+/* (mod) FX > FILTER: KNOB 2 the track's reverb PAN, KNOB 3 the delay's, KNOB 4 the chorus' (drums.c kitlay, settings of
+ * the keyboard: kept when quiet, project.c kitlay_save) */
+static int fxpan_page(const page_t *pg) { return pg->fam == FAM_FX && pg->id[0] == P_TFLT; }
+static int32_t fxpan_get(uint32_t slot)
+{
+    return slot == 1u ? kitlay.rvpan[song.sel % NTRK] : slot == 2u ? kitlay.dlypan : kitlay.chopan;
+}
 /* a page the buttons and SELECT reach on the selected track: EDIT > FILTER (TYPE) on ANALOG only */
 static int page_shown(const page_t *pg)
 {

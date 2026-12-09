@@ -86,7 +86,7 @@ static void run_fx(int32_t fx, gen_f g, uint32_t ns, uint32_t on, uint32_t off, 
         for (i = 0; i < CTL; i++) l[i] = g(t0 + i, 0), r[i] = g(t0 + i, 1);
         punch.req = (int8_t)(t0 >= on && t0 < off ? fx : -1);
         punch_freeze_feed(sr, l, r, CTL);
-        fx_buses(sc, sd, sr, wl, wr, CTL);
+        fx_buses(sc, sd, sr, 0, wl, wr, CTL);
         for (i = 0; i < CTL; i++) l[i] += wl[i], r[i] += wr[i];
         punch_process(l, r, CTL);
         clk_pos = (clk_pos + CTL * (uint32_t)song.g[G_BPM]) % BEAT_U;
@@ -193,7 +193,7 @@ static void punch_new_fx(void)
             for (k = 0; k < CTL; k++)
                 c0[k] = d0[k] = 0, rv[k] = bk < 300u ? (int32_t)((seed = seed * 1664525u + 1013904223u) >> 16) - 32768 : 0;
             rev_frz = bk >= 300u;
-            fx_buses(c0, d0, rv, w0, w1, CTL);
+            fx_buses(c0, d0, rv, 0, w0, w1, CTL);
             if (bk >= FS / CTL)
                 for (k = 0; k < CTL; k++)
                     m[(bk - FS / CTL) / (10u * FS / CTL) % 3u] += rev_l[k] + rev_r[k];

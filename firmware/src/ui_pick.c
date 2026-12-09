@@ -5,14 +5,14 @@
  * (as PRESETS does) and plays a short preview; < > step the pages. KNOB BANK pins it open; a PRESETS
  * turn opens it for PICK_MS. Pad hits never reach the notes while it is up (smk_input.h smk_pad_pick). */
 #define PICK_MS 1500u
-enum { PK_USER = 8, PK_KITS = 9, PK_FAVS = 10, PK_FKITS = 11, PK_N = 12 };
-static const char *const PICK_KIND[PK_N] = {"BASS", "KEYS", "ORGN", "PAD", "LEAD", "PLCK", "STAB", "FX", "USER", "KITS",
-                                            "FAV SOUNDS", "FAV KITS"};
+enum { PK_JUNO = 8, PK_USER = 9, PK_KITS = 10, PK_FAVS = 11, PK_FKITS = 12, PK_N = 13 };
+static const char *const PICK_KIND[PK_N] = {"BASS", "KEYS", "ORGN", "PAD", "LEAD", "PLCK", "STAB", "FX", "JUNO", "USER",
+                                            "KITS", "FAV SOUNDS", "FAV KITS"};
 static const uint8_t PICK_RGB[PK_N][3] = {         /* a colour a kind (pads and screen) */
     {255, 40, 40},  {255, 140, 0},  {255, 220, 0}, {40, 220, 80},  {0, 200, 255},
-    {60, 80, 255},  {170, 60, 255}, {255, 60, 170}, {220, 210, 170}, {255, 98, 26},
+    {60, 80, 255},  {170, 60, 255}, {255, 60, 170}, {255, 120, 90}, {220, 210, 170}, {255, 98, 26},
     {0, 220, 200},  {255, 170, 40}};
-/* (mod) the favourites on the pads: SEQ PLAY tapped shows the 16 favourite sounds (PF_SOUNDS), SEQ REC the 16
+/* (mod) the favourites on the pads, on the HOME screen: > shows the 16 favourite sounds (PF_SOUNDS), < the 16
  * favourite drum kits (PF_KITS) (ui_input.c). A pad loads it, and the pads go back to playing (pick_close).
  * The favourite sounds load into a synth track: the selected one, else the synth track selected last (pick_syn) */
 enum { PF_NONE, PF_SOUNDS, PF_KITS };
@@ -213,21 +213,15 @@ static void pick_select(uint32_t w)                /* white key / cell w (0..15)
     n = pg.first + w;
     if (pick_fav == PF_KITS) {                     /* (mod) a favourite kit: loaded, the pads play again */
         uint8_t kb[FAV_N];
-        if (n < kfav_list(kb)) {
-            TDRUM->p[P_E0] = (int16_t)kb[n];
-            audition_req(1u << 0 | 1u << 4, 0u);
-        }
+        if (n < kfav_list(kb))
+            TDRUM->p[P_E0] = (int16_t)kb[n];      /* (silent: no preview hit) */
         pick_close();
         ui.force = 1;
         return;
     }
     if (pick_fav == PF_SOUNDS) {                   /* (mod) a favourite sound: into the synth track, the pads play again */
-        if (!is_drum(TSEL)) {
-            preset_go(n);                          /* (the PRESETS list: the favourites first, n is the n-th) */
-#if BOARD_SMK37
-            pick_aud_req = 60u + 1u;
-#endif
-        }
+        if (!is_drum(TSEL))
+            preset_go(n);                          /* (the PRESETS list: the favourites first, n is the n-th; silent) */
         pick_close();
         ui.force = 1;
         return;
@@ -244,8 +238,8 @@ static void pick_select(uint32_t w)                /* white key / cell w (0..15)
     ui.force = 1;
 }
 
-/* (mod) SEQ PLAY (PF_SOUNDS) / SEQ REC (PF_KITS) tapped: the favourites on the pads, open until a pad is hit, the same
- * button is tapped again, or HOME (PATCH). None yet: a message how to add them */
+/* (mod) > (PF_SOUNDS) / < (PF_KITS) on the HOME screen: the favourites on the pads, open until a pad is hit, the same
+ * arrow is pressed again, or HOME (PATCH). None yet: a message how to add them */
 static void pick_fav_open(uint32_t mode)
 {
     if (pick_shown() && pick_fav == mode) {        /* tapped again: closed */

@@ -6,7 +6,14 @@
  * LAYERS (a function button held: what the 16 white keys and the knobs do now), HOLD (a hold to
  * confirm: clear, save), REC (armed / free take). Every band is drawn into the canvas only when its
  * signature changed. */
-static uint8_t drum_page, drum_cursor;   /* drum_page: 0 GRID, 1 KIT, 2 SOUND (2.7: a sound's TUNE, DECAY) */
+static uint8_t drum_page, drum_cursor;   /* drum_page: 0 GRID, 1 KIT, 2 SOUND (2.7: a sound's TUNE, DECAY), 3 PADS (mod) */
+#define DRUM_PAGES 4u
+#ifndef SMK_WHITE_OF_PAD                 /* (the FM-1 build: the pads' order as the SMK-37's, for the PADS page) */
+#define SMK_WHITE_OF_PAD(p) ((p) < 8u ? (p) + 8u : (p) - 8u)
+#define SMK_PAD_OF_WHITE(w) ((w) < 8u ? (w) + 8u : (w) - 8u)
+#endif
+static uint8_t kl_sel;                   /* (mod) the PADS page: the pad picked (white order 0..15, as the pads) */
+static uint32_t kl_reset_t;              /* (mod) the PADS page: RESET armed until (ms), 0: not */
 #define drum_lane pen_lane                 /* (2.7.1) one drum sound picked everywhere: the GRID, SOUND, the SEQ layer, a pad
                                             * played (seq.c pen_lane) */
 /* (2.7.1) the black keys pick the drum sound on the GRID page and in the SEQ layer (the pages: OCT- / OCT+), never heard;
@@ -391,16 +398,19 @@ UI_SMALL static void drum_screen_draw(void)
         fmt_int(b, (int32_t)kit + 1);
         cv_text(19 - text_w(&FONT_S, b) / 2, 13, &FONT_S, b, C_BLACK);
         cv_text(44, 6, &FONT_L, DRUM_KIT_NAMES[kit], C_WHITE);
-        cv_text(194, 1, &FONT_S, "grid", drum_page == 0 ? C_WHITE : TE_G3);
-        cv_text(194, 15, &FONT_S, "kit", drum_page == 1 ? C_WHITE : TE_G3);
-        cv_text(194, 29, &FONT_S, "sound", drum_page == 2 ? C_WHITE : TE_G3);
-        cv_rect(188, 5 + (int32_t)drum_page * 14, 3, 9, TE_DRUM);
+        cv_text(194, -2, &FONT_S, "grid", drum_page == 0 ? C_WHITE : TE_G3);   /* (mod: four pages, 11 apart) */
+        cv_text(194, 9, &FONT_S, "kit", drum_page == 1 ? C_WHITE : TE_G3);
+        cv_text(194, 20, &FONT_S, "sound", drum_page == 2 ? C_WHITE : TE_G3);
+        cv_text(194, 31, &FONT_S, "pads", drum_page == 3 ? C_WHITE : TE_G3);
+        cv_rect(188, 3 + (int32_t)drum_page * 11, 3, 8, TE_DRUM);
         cv_blit(0, 40);
     }
     sig = drum_page + drum_lane * 7u + drum_cursor * 101u + song.playing * 71u + len * 3u + ui.sheet * 7919u +
           (uint32_t)(TDRUM->micro[drum_cursor] + 64) * 104729u + step_fill(TDRUM, drum_cursor) * 13u;
     for (i = 0; i < DRUM_LANES; i++) sig = sig * 5u + (uint32_t)(drum_tune[i] + 8) * 9u + (uint32_t)(drum_dec[i] + 4) +
                                          (uint32_t)(drum_pan[i] + 8) * 131u;   /* (mod) the PAN too */
+    for (i = 0; i < 16u; i++) sig = sig * 7u + kl_lane(kit, i) * 13u + kl_col(kit, i) * 3u;   /* (mod) the layout */
+    sig = sig * 17u + kl_sel + (kl_reset_t != 0u) * 5u;
     if (song.playing) sig = sig * 31u + TDRUM->seq_idx;
     for (i = 0; i < DRUM_LANES; i++) sig = sig * 3u + (pad_lit[i] != 0);
     for (i = 0; i < len; i++) {
@@ -448,6 +458,23 @@ UI_SMALL static void drum_screen_draw(void)
                 if (m > 0) { nu[0] = '+'; fmt_int(nu + 1, m); }
                 sheet_bar(84, DSHEET_N, val, ui.sheet - 1u, TE_DIM[3]);
             }
+        } else if (drum_page == 3u) {                  /* (mod) PADS: the 16 pads as on the keyboard (top row, bottom row),
+                                                        * each in its colour with the sound it plays, the one picked framed */
+            for (i = 0; i < 16u; i++) {
+                uint32_t hw = i, c = SMK_WHITE_OF_PAD(hw), ln = kl_lane(kit, c), ci = kl_col(kit, c);
+                int32_t x = 1 + (int32_t)(hw % 8u) * 30, y = 6 + (int32_t)(hw / 8u) * 46;
+                const uint8_t *rgb = KL_RGB[ci];
+                uint16_t fill = pad_lit[ln] ? C_WHITE : RGB(rgb[0], rgb[1], rgb[2]);
+                char l1[4], l2[4];
+                cv_rect(x, y, 28, 42, fill);
+                if (c == kl_sel) {
+                    cv_rect(x - 1, y - 2, 30, 2, C_WHITE), cv_rect(x - 1, y + 42, 30, 2, C_WHITE);
+                }
+                str_cpy(l1, LANE_SHORT[ln], 4);
+                str_cpy(l2, str_len(LANE_SHORT[ln]) > 3u ? LANE_SHORT[ln] + 3 : "", 4);
+                cv_text(x + 14 - text_w(&FONT_S, l1) / 2, y + 6, &FONT_S, l1, C_BLACK);
+                cv_text(x + 14 - text_w(&FONT_S, l2) / 2, y + 22, &FONT_S, l2, C_BLACK);
+            }
         } else {                                       /* KIT: 16 pads, lit on each hit; SOUND (2.7): the one KNOB 1 picks
                                                         * framed, a tuned or shortened / lengthened one marked */
             for (i = 0; i < DRUM_LANES; i++) {
@@ -468,7 +495,8 @@ UI_SMALL static void drum_screen_draw(void)
         static char v[4][12];
         const char *val[4] = {v[0], v[1], v[2], v[3]};
         static const char *const LG[4] = {"sound", "step", "hit", "level"}, *const LK[4] = {"kit", "level", "reverb", "pan"},
-                                 *const LS[4] = {"sound", "tune", "decay", "pan"};   /* (mod) the sound's PAN */
+                                 *const LS[4] = {"sound", "tune", "decay", "pan"},   /* (mod) the sound's PAN */
+                                 *const LP[4] = {"pad", "color", "sound", "reset"};   /* (mod) the PADS page */
         int32_t ratio[4];
         if (!drum_page) {
             const dstep_t *s = &TDRUM->dstep[drum_cursor];
@@ -482,6 +510,17 @@ UI_SMALL static void drum_screen_draw(void)
             ratio[3] = dstep_has(s, drum_lane) ? (int32_t)lvl_rank(dstep_lvl(s, drum_lane)) * 333 : 0;   /* ghost left ..
                                                                      * hard right (2.5: it followed the stored order) */
             te_dials(184, LG, val, ratio, 1u, &footer);
+        } else if (drum_page == 3u) {                  /* (mod) PADS: the pad, its colour, its sound, RESET (twice) */
+            uint32_t c = kl_sel & 15u, hw = SMK_PAD_OF_WHITE(c);
+            fmt_int(v[0], (int32_t)(hw < 8u ? hw + 9u : hw - 7u));   /* (1..8 the bottom row, 9..16 the top, left to right) */
+            str_cpy(v[1], KL_COLN[kl_col(kit, c)], 12);
+            str_cpy(v[2], LANE_SHORT[kl_lane(kit, c)], 12);
+            str_cpy(v[3], kl_reset_t ? "again" : "--", 12);
+            ratio[0] = (int32_t)c * 1000 / 15;
+            ratio[1] = (int32_t)kl_col(kit, c) * 1000 / (int32_t)(KL_NCOL - 1u);
+            ratio[2] = (int32_t)kl_lane(kit, c) * 1000 / 15;
+            ratio[3] = kl_reset_t ? 1000 : 0;
+            te_dials(184, LP, val, ratio, 0u, &footer);
         } else if (drum_page == 2u) {                  /* SOUND (2.7): the sound, its TUNE and DECAY, the drums' level */
             str_cpy(v[0], LANE_SHORT[drum_lane], 8);
             fmt_int(v[1], drum_tune[drum_lane]);
@@ -668,7 +707,7 @@ UI_SMALL static void drum_screen_input(uint32_t pressed, uint32_t home, uint32_t
             else if (!song.playing && arrangement_enabled && !arr_valid(&arrangement, arrangement_ready())) ui_message("EMPTY SECTION: REC");
             else transport_req = song.playing ? 2 : 1;
         } else if (b == B_SEQ || b == B_EDIT) {
-            drum_page = (uint8_t)((drum_page + 1u) % 3u);   /* GRID -> KIT -> SOUND (2.7) */
+            drum_page = (uint8_t)((drum_page + 1u) % DRUM_PAGES);   /* GRID -> KIT -> SOUND (2.7) -> PADS (mod) */
             ui.msg_t = 0;
             ui.force = 1;
         } else if (b == B_SAVE) {
@@ -676,11 +715,29 @@ UI_SMALL static void drum_screen_input(uint32_t pressed, uint32_t home, uint32_t
             return;
         }
     }
-    if ((s = panel_enc(EN_SELECT)) && (uint32_t)clamp((int32_t)drum_page + s, 0, 2) != drum_page) {   /* SELECT: grid <-
+    if ((s = panel_enc(EN_SELECT)) && (uint32_t)clamp((int32_t)drum_page + s, 0, DRUM_PAGES - 1) != drum_page) {   /* SELECT: grid <-
                                                                      * kit -> sound (2.7), its pages */
-        drum_page = (uint8_t)clamp((int32_t)drum_page + s, 0, 2);
+        drum_page = (uint8_t)clamp((int32_t)drum_page + s, 0, DRUM_PAGES - 1);
         ui.msg_t = 0;
         ui.force = 1;
+    }
+    if (drum_page == 3u) {                             /* (mod) PADS: a pad hit, or a white key, picks that pad */
+        if (kl_hit) {
+            kl_sel = (uint8_t)((kl_hit - 1u) & 15u);
+            kl_hit = 0;
+            ui.force = 1;
+        }
+        for (k = 0; notes && k < 32u; k++)
+            if ((notes >> k) & 1u && drum_black_of(k) < 0) {
+                kl_sel = (uint8_t)lane_of_key(k);
+                ui.force = 1;
+            }
+        if (kl_reset_t && fm1_ms - kl_reset_t > 1500u) {
+            kl_reset_t = 0;
+            ui.force = 1;
+        }
+    } else {
+        kl_hit = 0;
     }
     if (drum_page == 2u && notes) {                    /* SOUND (2.7): the key played picks its sound (it is heard
                                                         * as the keys always play it) */
@@ -729,6 +786,31 @@ UI_SMALL static void drum_screen_input(uint32_t pressed, uint32_t home, uint32_t
                 fm1_irq_on();
                 sync_reload = 1;
             }
+        } else if (drum_page == 3u) {                  /* (mod) PADS */
+            uint32_t kit = drum_kit(), c = kl_sel & 15u;
+            if (k == 0)
+                kl_sel = (uint8_t)clamp((int32_t)kl_sel + s, 0, 15);
+            if (k == 1)
+                kl_set_col(kit, c, (uint32_t)clamp((int32_t)kl_col(kit, c) + s, 0, (int32_t)KL_NCOL - 1));
+            if (k == 2) {                              /* the pad's sound: it swaps with the pad that had it (heard) */
+                uint32_t ln = (uint32_t)clamp((int32_t)kl_lane(kit, c) + s, 0, 15);
+                if (ln != kl_lane(kit, c)) {
+                    kl_set_lane(kit, c, ln);
+                    if (!song.playing)
+                        audition_lane(ln);
+                }
+            }
+            if (k == 3 && s > 0) {                     /* RESET: one turn arms, a second within 1.5 s resets the kit */
+                if (kl_reset_t) {
+                    kl_reset(kit);
+                    kl_reset_t = 0;
+                    ui_message("PADS: AS THE KIT");
+                } else {
+                    kl_reset_t = fm1_ms | 1u;
+                }
+            }
+            if (kitlay_dirty)
+                settings_later = 1;                    /* (kept when quiet: project.c kitlay_save) */
         } else if (drum_page == 2u) {                  /* SOUND (2.7) */
             if (k == 0) {
                 uint8_t l = (uint8_t)clamp(drum_lane + s, 0, DRUM_LANES - 1);

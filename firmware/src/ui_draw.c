@@ -1032,6 +1032,18 @@ UI_SMALL static void draw_columns(void)
             draw_column(1, "ERASE", "--", "", project_used((uint32_t)song.g[G_SLOT] - 1u) ? C_HI : C_DIM, -1, ICON_AUTO);
             continue;
         }
+        if (c && fxpan_page(cur_page())) {               /* (mod) FX > FILTER: REV PAN (the track), DLY / CHO PAN (all) */
+            static const char *const FPL[3] = {"REVPN", "DLYPN", "CHOPN"};
+            int32_t v = fxpan_get(c);
+            if (!v) {
+                str_cpy(val, "C", 12);
+            } else {
+                val[0] = v < 0 ? 'L' : 'R';
+                fmt_int(val + 1, v < 0 ? -v : v);
+            }
+            draw_column(c, FPL[c - 1u], val, c == 1u ? "TRK" : "ALL", VAL(c), (v + 7) * 1000 / 14, ICON_NONE);
+            continue;
+        }
         if (!d || !d->label || d->label[0] == '-') {
             draw_column(c, "", "", "", C_HI, -1, ICON_AUTO);
             continue;

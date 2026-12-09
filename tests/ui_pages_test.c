@@ -1242,8 +1242,17 @@ int main(int argc, char **argv)
         tap(B_FX); SEL(1);
         check(!strcmp(PT(), "FILTER"), "SELECT on FX: next page, the track FILTER");
         TSEL->p[P_TFLT] = -32; ui.force = 1; frames(2); ppm("page-filter");
-        check(!strcmp(ui.big_l[0], "FILT") && !strcmp(ui.big_v[0], "LP50") && !ui.big_l[1][0],
-              "FILTER page: its one value drawn large (LP50 %)");
+        check(!strcmp(ui.big_l[0], "FILT") && !strcmp(ui.big_v[0], "LP50") && !strcmp(ui.big_l[1], "REVPN") &&
+              !strcmp(ui.big_v[1], "C") && !strcmp(ui.big_l[2], "DLYPN") && !strcmp(ui.big_l[3], "CHOPN"),
+              "FILTER page: FILT drawn large (LP50 %), then (mod) the reverb, delay and chorus PANs");
+        encs[panel.enc[EN_K2]] = 3; frame();
+        encs[panel.enc[EN_K3]] = -9; frame();
+        encs[panel.enc[EN_K4]] = 1; frame();
+        ui.force = 1; frames(2); ppm("page-filter-pans");
+        check(kitlay.rvpan[song.sel] == 3 && kitlay.dlypan == -7 && kitlay.chopan == 1 && kitlay_dirty &&
+              !strcmp(ui.big_v[1], "R3") && !strcmp(ui.big_v[2], "L7"),
+              "FILTER page (mod): KNOB 2 the track's reverb PAN, KNOB 3 the delay's (stops at L7), KNOB 4 the chorus'");
+        memset(kitlay.rvpan, 0, sizeof kitlay.rvpan); kitlay.dlypan = kitlay.chopan = 0; kitlay_dirty = 0;
         {   /* the big value in the graph strip: white pixels in the middle of the screen */
             uint32_t x, y, lit = 0;
             for (y = Y_GRAPH + 30; y < Y_GRAPH + 90; y++)
@@ -1381,6 +1390,35 @@ int main(int argc, char **argv)
             drum_pan[3] = 0;
             song.g[G_DRLVL] = (int16_t)lv0;
             memset(drum_tune, 0, sizeof drum_tune), memset(drum_dec, 0, sizeof drum_dec);
+            {   /* (mod) the PADS page (SELECT right again): KNOB 1 the pad, KNOB 2 its colour, KNOB 3 its sound (a swap:
+                 * every sound on one pad still), KNOB 4 twice: the kit's own layout again; a pad hit / a key picks the pad */
+                uint32_t kit = drum_kit(), q, seen = 0;
+                memset(&kitlay, 0, sizeof kitlay); kitlay_dirty = 0;
+                encs[panel.enc[EN_SELECT]] = 1; frame();
+                check(drum_page == 3, "DRUMS: SELECT right again: pads (mod)");
+                key(key_of_white(4)); frame();
+                check(kl_sel == 4, "pads: a white key picks its pad");
+                kl_hit = 7 + 1; frame();
+                check(kl_sel == 7 && !kl_hit, "pads: a pad hit picks that pad");
+                encs[panel.enc[EN_K1]] = -5; frame();
+                check(kl_sel == 2, "pads: KNOB 1 the pad");
+                encs[panel.enc[EN_K2]] = 3; frame();
+                check(kl_col(kit, 2) == 3 && kitlay_dirty, "pads: KNOB 2 its colour (yellow)");
+                encs[panel.enc[EN_K3]] = 2; frame();
+                check(kl_lane(kit, 2) == 4 && kl_lane(kit, 4) == 2, "pads: KNOB 3 its sound (hat), the hat's pad takes the snare");
+                for (q = 0; q < 16u; q++) seen |= 1u << kl_lane(kit, q);
+                check(seen == 0xFFFFu && kl_valid(&kitlay), "pads: still every sound once");
+                check(kl_lane(drum_kit() == 0 ? 1u : 0u, 2) == 2, "pads: the other kits as they were");
+                ui.force = 1; frame(); ppm("live-pads");
+                encs[panel.enc[EN_K4]] = 1; frame();
+                check(kl_lane(kit, 2) == 4, "pads: KNOB 4 once: armed, nothing yet");
+                encs[panel.enc[EN_K4]] = 1; frame();
+                check(kl_lane(kit, 2) == 2 && !kl_col(kit, 2), "pads: KNOB 4 again: the kit's own layout");
+                kitlay.map[kit][0] = 0x31;            /* (pads 1 and 3 on one sound: not a layout) */
+                check(!kl_valid(&kitlay), "pads: a damaged layout is refused (kitlay_boot: as the kit)");
+                memset(&kitlay, 0, sizeof kitlay); kitlay_dirty = 0;
+                encs[panel.enc[EN_SELECT]] = -1; frame();
+            }
             encs[panel.enc[EN_SELECT]] = -1; frame();
             check(drum_page == 1, "DRUMS: SELECT left: kit");
         }

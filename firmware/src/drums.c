@@ -25,6 +25,81 @@ static const char *const DRUM_KIT_STYLES[] = {"STUDIO", "SOFT", "PUNCHY", "BRIGH
                                               "YOUR SYNTH", "YOUR SYNTH", "YOUR SYNTH", "YOUR SYNTH"};
 _Static_assert(sizeof(DRUM_KIT_NAMES) / sizeof(DRUM_KIT_NAMES[0]) == DRUM_KITS, "a name per kit");
 static uint32_t drum_kit(void) { return (uint32_t)clamp(TDRUM->p[P_E0], 0, DRUM_KITS - 1); }
+/* (mod) each kit's pad layout: every pad's colour and the sound it plays (pads only; the keys and the steps keep the
+ * lanes), and the effects' pans (fx.c: each track's reverb, the delay's and the chorus' return). Settings of the
+ * keyboard, kept in their own flash object (project.c kitlay_boot / kitlay_save, SMK-37). A pad's sound is kept as
+ * lane ^ pad, a colour as an index (0: the kit's own orange), so all zeros is the layout as it always was */
+#define KL_NCOL 12u
+typedef struct {
+    uint32_t magic;
+    uint8_t col[DRUM_KITS][8];                 /* 16 nibbles: KL_RGB index */
+    uint8_t map[DRUM_KITS][8];                 /* 16 nibbles: the pad's lane ^ the pad */
+    int8_t rvpan[NTRK];                        /* each track's reverb, -7 (left) .. 0 (as before) .. +7 (right) */
+    int8_t dlypan, chopan;                     /* the delay's and the chorus' return, the same range */
+    uint8_t rsv[2];
+    uint32_t crc;
+} kitlay_t;
+#define KITLAY_MAGIC 0x3159414Cu                /* "LAY1" */
+static kitlay_t kitlay;
+static uint8_t kitlay_dirty;                   /* changed since written */
+static volatile uint8_t kl_hit;                /* the last pad hit in DRUM KIT, + 1 (seq.c; 0: none since the UI read it) */
+static const uint8_t KL_RGB[KL_NCOL][3] = {    /* the pads' colours: the kit's orange (the drum track's), then 11 */
+    {255, 98, 26}, {255, 20, 20}, {255, 150, 0}, {255, 230, 0}, {150, 255, 0}, {0, 220, 60},
+    {0, 220, 180}, {0, 190, 255}, {30, 60, 255}, {150, 40, 255}, {255, 40, 160}, {200, 200, 200}};
+static const char *const KL_COLN[KL_NCOL] = {"kit", "red", "orange", "yellow", "lime", "green",
+                                             "teal", "cyan", "blue", "purple", "pink", "white"};
+static uint32_t kl_nib(const uint8_t *a, uint32_t c) { return (uint32_t)(a[(c >> 1) & 7u] >> ((c & 1u) * 4u)) & 15u; }
+static void kl_setnib(uint8_t *a, uint32_t c, uint32_t v)
+{
+    uint32_t sh = (c & 1u) * 4u;
+    a[(c >> 1) & 7u] = (uint8_t)((a[(c >> 1) & 7u] & ~(15u << sh)) | (v & 15u) << sh);
+}
+static uint32_t kl_lane(uint32_t kit, uint32_t pad) { return (kl_nib(kitlay.map[kit % DRUM_KITS], pad) ^ pad) & 15u; }
+static uint32_t kl_pad_of(uint32_t kit, uint32_t lane)        /* the pad that plays lane (the inverse) */
+{
+    uint32_t p;
+    for (p = 0; p < 16u; p++)
+        if (kl_lane(kit, p) == (lane & 15u))
+            return p;
+    return lane & 15u;
+}
+static uint32_t kl_col(uint32_t kit, uint32_t pad)
+{
+    uint32_t c = kl_nib(kitlay.col[kit % DRUM_KITS], pad);
+    return c < KL_NCOL ? c : 0u;
+}
+static void kl_set_col(uint32_t kit, uint32_t pad, uint32_t c)
+{
+    kl_setnib(kitlay.col[kit % DRUM_KITS], pad, c < KL_NCOL ? c : 0u);
+    kitlay_dirty = 1;
+}
+static void kl_set_lane(uint32_t kit, uint32_t pad, uint32_t lane)   /* pad plays lane; the pad that had it, pad's old one */
+{
+    uint32_t q = kl_pad_of(kit, lane), old = kl_lane(kit, pad);
+    kl_setnib(kitlay.map[kit % DRUM_KITS], q & 15u, (old ^ q) & 15u);
+    kl_setnib(kitlay.map[kit % DRUM_KITS], pad & 15u, (lane ^ pad) & 15u);
+    kitlay_dirty = 1;
+}
+static void kl_reset(uint32_t kit)
+{
+    memset(kitlay.col[kit % DRUM_KITS], 0, 8);
+    memset(kitlay.map[kit % DRUM_KITS], 0, 8);
+    kitlay_dirty = 1;
+}
+static int kl_valid(const kitlay_t *k)          /* every kit's pads a permutation of the 16 sounds, pans in range */
+{
+    uint32_t kit, p, seen;
+    for (kit = 0; kit < DRUM_KITS; kit++) {
+        for (p = 0, seen = 0; p < 16u; p++)
+            seen |= 1u << ((kl_nib(k->map[kit], p) ^ p) & 15u);
+        if (seen != 0xFFFFu)
+            return 0;
+    }
+    for (p = 0; p < NTRK; p++)
+        if (k->rvpan[p] < -7 || k->rvpan[p] > 7)
+            return 0;
+    return k->dlypan >= -7 && k->dlypan <= 7 && k->chopan >= -7 && k->chopan <= 7;
+}
 #define DRUM_DEFAULT_KIT DRUM_SAMPLED   /* power-on: 808 */
 
 static struct {
