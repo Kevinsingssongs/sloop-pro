@@ -379,6 +379,16 @@ static const preset_t TRIO_PRESETS[] = {
     {"PWM PULSE", {2, 0, -12, 4, 0, 70, 6, 40}, {20, 90, 118, 70}, 0, 0, FX(0, 80, 20, 50), XP(P_LSYNC + 1, 7, P_LWAVE + 1, 3, P_LD_AMP + 1, 80, P_LPOL + 1, 1)},
     {"RESO 16THS", {0, 0, 0, 2, 0, 40, 80, 64}, {0, 80, 110, 40}, 0, 0, FX(0, 30, 40, 30), XP(P_LSYNC + 1, 8, P_LWAVE + 1, 2, P_LD_FLT + 1, -56)},
     {"TRIPLET SWP", {3, 0, -12, 1, 0, 50, 40, 64}, {10, 90, 118, 60}, 0, 0, FX(0, 60, 40, 40), XP(P_LSYNC + 1, 7, P_LWAVE + 1, 1, P_LD_FLT + 1, 48)},
+    /* (mod) PLUCK page: soft, bubbly Juno brass and plucks */
+    {"BUBBLE BRS", {0, 0, 0, 2, 0, 46, 52, 64}, {14, 80, 104, 40}, 40, 0, FX(0, 90, 12, 34), XP(X_MWF, 1)},
+    {"SOFT HORNS", {3, 0, -12, 1, 0, 44, 24, 64}, {24, 84, 108, 44}, 30, 0, FX(0, 96, 10, 40), XP(X_MWF, 1)},
+    {"BRASS SWELL", {0, 0, 0, 3, 0, 40, 30, 64}, {50, 90, 116, 60}, 34, 0, FX(0, 90, 14, 50), XP(X_MWF, 1)},
+    {"PUFFY BRASS", {6, 0, -12, 1, 0, 48, 40, 56}, {10, 70, 96, 36}, 44, 0, FX(0, 80, 10, 30), XP(X_MWF, 1)},
+    {"JUNO FANFR", {0, 12, 0, 2, 0, 52, 34, 64}, {8, 76, 104, 40}, 38, 0, FX(0, 80, 12, 34), XP(X_MWF, 1)},
+    {"MELLOW BRS", {4, 0, -12, 2, 0, 40, 20, 64}, {20, 84, 110, 48}, 26, 0, FX(0, 96, 12, 44), XP(X_MWF, 1)},
+    {"BRASS STAB", {0, 0, 0, 2, 0, 50, 44, 64}, {4, 50, 40, 24}, 46, 0, FX(0, 80, 18, 30), XP(X_MWF, 1)},
+    {"CLOUD BRASS", {1, 0, -12, 3, 0, 42, 28, 40}, {40, 90, 116, 70}, 28, 0, FX(0, 100, 20, 64), XP(P_LD_SHP + 1, 20, P_LRATE + 1, 14, X_MWF, 1)},
+    {"BUBBLE PLK", {0, 0, 0, 2, 0, 56, 60, 64}, {0, 64, 20, 34}, 56, 0, FX(0, 80, 40, 36), XP(X_MWF, 1)},
 };
 
 /* (after Clipper 1.2) UNISON (voice.c unison_spread): the three oscillators moved by r (Q32) of a turn of the

@@ -714,8 +714,8 @@ UI_SMALL static void select_engine(uint32_t e)
  * the rest), then the used user presets: the PRESETS knob and the PRESETS page browse it. By name: an
  * engine's preset table may change order; tests/ui_pages_test.c checks every preset is here once */
 /* (mod) Kevin's library: KEYS, SYNTH, BASS and RHYTHM, 32 of each (two pages of 16), after Tame Impala, FKJ and Tycho */
-enum { BK_KEYS, BK_SYNTH, BK_BASS, BK_RHYTHM };
-static const char *const BANK_KIND[] = {"KEYS", "SYNTH", "BASS", "RHYTM"};
+enum { BK_KEYS, BK_SYNTH, BK_BASS, BK_RHYTHM, BK_PLUCK };   /* (mod: PLUCK, plucks and Juno brass) */
+static const char *const BANK_KIND[] = {"KEYS", "SYNTH", "BASS", "RHYTM", "PLUCK"};
 static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_KEYS, 4, "GRAND PNO"}, {BK_KEYS, 4, "WARM PNO"}, {BK_KEYS, 4, "FELT PIANO"},
     {BK_KEYS, 4, "DUSTY PNO"}, {BK_KEYS, 4, "LOFI KEYS"}, {BK_KEYS, 1, "PHASE WURLI"},
@@ -723,11 +723,11 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_KEYS, ENGI_FM6, "RHODES"}, {BK_KEYS, ENGI_FM6, "SUITCASE"}, {BK_KEYS, ENGI_FM6, "DYNO EP"},
     {BK_KEYS, ENGI_FM6, "NEO RHODES"}, {BK_KEYS, ENGI_FM6, "WOOD MALLET"}, {BK_KEYS, ENGI_FM6, "GLASS KEYS"},
     {BK_KEYS, 7, "VOX ORGAN"}, {BK_KEYS, 7, "WARM ORGAN"}, {BK_KEYS, 7, "LESLIE ORG"},
-    {BK_KEYS, 7, "CHURCH ORG"}, {BK_KEYS, 6, "JUNO KEYS"}, {BK_KEYS, 6, "JUNO EP"},
+    {BK_KEYS, 7, "CHURCH ORG"}, {BK_KEYS, 7, "JAZZ ORGAN"}, {BK_KEYS, 6, "JUNO KEYS"}, {BK_KEYS, 6, "JUNO EP"},
     {BK_KEYS, 6, "HAZY KEYS"}, {BK_KEYS, 6, "DREAMY EP"}, {BK_KEYS, 2, "FUZZ KEYS"},
     {BK_KEYS, 2, "WOW KEYS"}, {BK_KEYS, 2, "LONELY KEY"}, {BK_KEYS, 2, "ORANGE SKY"},
     {BK_KEYS, 2, "TAPE BELL"}, {BK_KEYS, 4, "TYCHO VIBES"}, {BK_KEYS, 4, "DUSTY VIBES"},
-    {BK_KEYS, ENGI_GRAIN, "VIBES HAZE"}, {BK_KEYS, 3, "TOY KEYS"},
+    {BK_KEYS, ENGI_GRAIN, "VIBES HAZE"},
     {BK_SYNTH, 6, "JUNO PAD"}, {BK_SYNTH, 6, "SOFT BRASS"}, {BK_SYNTH, 6, "VELVET PAD"},
     {BK_SYNTH, 6, "CLOUD PAD"}, {BK_SYNTH, 6, "SUNSET STR"}, {BK_SYNTH, 0, "TYCHO PAD"},
     {BK_SYNTH, 0, "TYCHO LEAD"}, {BK_SYNTH, 0, "CURRENTS"}, {BK_SYNTH, 0, "BOC DRIFT"},
@@ -761,6 +761,12 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_RHYTHM, 1, "ARP BELLS"}, {BK_RHYTHM, ENGI_GRAIN, "GRAIN PULSE"}, {BK_RHYTHM, ENGI_GRAIN, "GRAIN GATE"},
     {BK_RHYTHM, ENGI_NOISE, "RAIN PULSE"}, {BK_RHYTHM, ENGI_FM6, "TINE TREM"}, {BK_RHYTHM, ENGI_FM6, "GLASS ECHO"},
     {BK_RHYTHM, 4, "VIBE TREM"}, {BK_RHYTHM, 4, "PIZZ PULSE"},
+    {BK_PLUCK, 6, "BUBBLE BRS"}, {BK_PLUCK, 6, "SOFT HORNS"}, {BK_PLUCK, 6, "BRASS SWELL"},
+    {BK_PLUCK, 6, "PUFFY BRASS"}, {BK_PLUCK, 6, "JUNO FANFR"}, {BK_PLUCK, 6, "MELLOW BRS"},
+    {BK_PLUCK, 6, "BRASS STAB"}, {BK_PLUCK, 6, "CLOUD BRASS"}, {BK_PLUCK, 6, "BUBBLE PLK"},
+    {BK_PLUCK, 0, "SUN PLUCK"}, {BK_PLUCK, 0, "SAW PLUCK"}, {BK_PLUCK, 1, "GLASS PLUCK"},
+    {BK_PLUCK, 1, "KALIMBA PLK"}, {BK_PLUCK, 1, "MARIMBA PLK"}, {BK_PLUCK, 2, "CZ PLUCK"},
+    {BK_PLUCK, ENGI_PHYS, "NYLON PLK"},
 };
 #define NBANK (sizeof BANK / sizeof BANK[0])
 static uint8_t bank_pi[NBANK];                       /* the preset index of each entry in its engine */

@@ -123,6 +123,10 @@ static const preset_t DIGITAL_PRESETS[] = {
     {"FM RIPPLE", {4, 2, 1, 3, 70, 15, 0, 0}, {0, 78, 40, 54}, 0, 0, FX(0, 10, 70, 30), XP(P_LSYNC + 1, 8, P_LWAVE + 1, 4, P_LD_FLT + 1, 40)},
     {"BELL ECHOES", {4, 6, 1, 13, 50, 90, 0, 0}, {0, 100, 0, 90}, 0, 0, FX(0, 10, 95, 50)},
     {"ARP BELLS", {4, 2, 1, 3, 70, 15, 0, 0}, {0, 90, 40, 54}, 0, 0, FX(0, 10, 60, 30), ARP(4, 2, 2, 50)},
+    /* (mod) PLUCK page: soft, bubbly Juno brass and plucks */
+    {"GLASS PLUCK", {4, 2, 1, 3, 64, 18, 0, 0}, {0, 80, 20, 54}, 0, 0, FX(0, 30, 40, 40)},
+    {"KALIMBA PLK", {4, 4, 1, 6, 52, 24, 0, 0}, {0, 78, 0, 58}, 0, 0, FX(0, 10, 30, 40)},
+    {"MARIMBA PLK", {4, 4, 1, 1, 60, 30, 0, 0}, {0, 80, 0, 60}, 0, 0, FX(0, 10, 26, 34)},
 };
 
 /* (after Clipper 1.2) UNISON (voice.c unison_spread): the four operators moved together by r (Q32) of a turn of

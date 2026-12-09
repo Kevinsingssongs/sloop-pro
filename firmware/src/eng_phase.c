@@ -186,6 +186,8 @@ static const preset_t PHASE_PRESETS[] = {
     {"CZ PULSE", {1, 0, 60, 60, 6, 0, 0, 0}, {0, 70, 110, 40}, 0, 0, FX(0, 30, 50, 30), XP(P_LSYNC + 1, 8, P_LWAVE + 1, 3, P_LD_SHP + 1, 50)},
     {"PHASE CHOP", {0, 0, 50, 50, 4, 0, 0, 0}, {20, 90, 120, 70}, 0, 0, FX(0, 40, 30, 50), XP(P_SLCR + 1, 1, P_SLPAT + 1, 9, P_SLRATE + 1, 4)},
     {"GLITCH KEYS", {3, 0, 40, 70, 4, 0, 0, 0}, {0, 86, 40, 46}, 0, 0, FX(0, 20, 60, 30), XP(P_SLCR + 1, 2, P_SLPAT + 1, 11, P_SLRATE + 1, 2, P_SLDEPTH + 1, 90)},
+    /* (mod) PLUCK page: soft, bubbly Juno brass and plucks */
+    {"CZ PLUCK", {0, 0, 60, 30, 4, 0, 0, 0}, {0, 70, 20, 44}, 0, 0, FX(0, 30, 40, 34)},
 };
 
 /* (after Clipper 1.2) UNISON (voice.c unison_spread): line 1, line 2 (DTN cents up) and the sub (an octave

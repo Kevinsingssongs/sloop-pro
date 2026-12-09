@@ -267,6 +267,8 @@ static const preset_t PHYS_PRESETS[] = {
     /* (mod) Kevin's library (the factory sounds are gone): tools in /tmp/lib/build.py's order */
     {"STRING BASS", {PM_STRING, 60, 45, 74, 35, 100, 0, 8}, {0, 100, 127, 30}, 0, 1, FX(0, 0, 0, 6), XP(P_TRANS + 1, -12)},
     {"NYLON BASS", {PM_STRING, 40, 36, 70, 30, 80, 0, 10}, {0, 100, 127, 26}, 0, 1, FX(0, 0, 0, 6), XP(P_TRANS + 1, -12)},
+    /* (mod) PLUCK page: soft, bubbly Juno brass and plucks */
+    {"NYLON PLK", {PM_STRING, 40, 50, 80, 30, 80, 0, 10}, {0, 100, 127, 50}, 0, 0, FX(0, 20, 30, 40)},
 };
 
 static const engine_t ENG_PHYS = {

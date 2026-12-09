@@ -205,7 +205,6 @@ static void lofi_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
 
 static const preset_t LOFI_PRESETS[] = {
     /* (mod) Kevin's library (the factory sounds are gone): tools in /tmp/lib/build.py's order */
-    {"TOY KEYS", {2, 0, 64, 0, 0, 10, 0, 90}, {0, 70, 40, 50}, 0, 0, FX(0, 30, 30, 40), XP(P_LD_PIT + 1, 1, P_LRATE + 1, 30)},
     {"CHIP BASS", {1, 1, 0, 0, 0, 0, 0, 90}, {0, 50, 70, 20}, 0, 1, FX(0, 0, 6, 0), XP(P_TRANS + 1, -12)},
 };
 

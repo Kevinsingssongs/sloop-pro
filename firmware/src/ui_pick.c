@@ -5,10 +5,10 @@
  * (as PRESETS does) and plays a short preview; < > step the pages. KNOB BANK pins it open; a PRESETS
  * turn opens it for PICK_MS. Pad hits never reach the notes while it is up (smk_input.h smk_pad_pick). */
 #define PICK_MS 1500u
-enum { PK_USER = 4, PK_KITS = 5, PK_FAVS = 6, PK_FKITS = 7, PK_N = 8 };   /* (mod) 0..3: ui.c BANK's kinds */
-static const char *const PICK_KIND[PK_N] = {"KEYS", "SYNTH", "BASS", "RHYTHM", "USER", "KITS", "FAV SOUNDS", "FAV KITS"};
+enum { PK_USER = 5, PK_KITS = 6, PK_FAVS = 7, PK_FKITS = 8, PK_N = 9 };   /* (mod) 0..4: ui.c BANK's kinds */
+static const char *const PICK_KIND[PK_N] = {"KEYS", "SYNTH", "BASS", "RHYTHM", "PLUCK", "USER", "KITS", "FAV SOUNDS", "FAV KITS"};
 static const uint8_t PICK_RGB[PK_N][3] = {         /* a colour a kind (pads and screen) */
-    {255, 140, 0}, {120, 170, 255}, {255, 40, 40}, {150, 255, 60}, {220, 210, 170}, {255, 98, 26},
+    {255, 140, 0}, {120, 170, 255}, {255, 40, 40}, {150, 255, 60}, {255, 220, 0}, {220, 210, 170}, {255, 98, 26},
     {0, 220, 200}, {255, 170, 40}};
 /* (mod) the favourites on the pads, on the HOME screen: > shows the 16 favourite sounds (PF_SOUNDS), < the 16
  * favourite drum kits (PF_KITS) (ui_input.c). A pad loads it, and the pads go back to playing (pick_close).

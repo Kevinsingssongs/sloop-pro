@@ -161,6 +161,9 @@ static const preset_t ANALOG_PRESETS[] = {
     {"SIDECHAIN", {0, 24, 64, 0, 62, 10, 0, 40}, {10, 90, 124, 60}, 0, 0, FX(0, 60, 10, 50), XP(P_LSYNC + 1, 5, P_LWAVE + 1, 0, P_LD_AMP + 1, 90, P_LPOL + 1, 1)},
     {"WARM ARP", {0, 8, 64, 0, 56, 34, 10, 64}, {0, 60, 30, 36}, 40, 0, FX(0, 40, 60, 30), ARP(1, 2, 2, 60), XP(X_MWF, 1)},
     {"COAST ARP", {2, 6, 64, 0, 60, 16, 0, 64}, {0, 64, 28, 40}, 30, 0, FX(0, 40, 64, 40), ARP(1, 2, 2, 55), XP(X_MWF, 1)},
+    /* (mod) PLUCK page: soft, bubbly Juno brass and plucks */
+    {"SUN PLUCK", {0, 10, 64, 0, 66, 30, 16, 64}, {0, 70, 30, 50}, 34, 0, FX(0, 50, 60, 40), XP(P_ITYPE + 1, 8, P_IA + 1, 40, P_IB + 1, 80, X_MWF, 1)},
+    {"SAW PLUCK", {0, 10, 64, 0, 64, 40, 0, 64}, {0, 70, 20, 40}, 60, 0, FX(0, 40, 44, 34), XP(X_MWF, 1)},
 };
 
 /* (after Clipper 1.2) UNISON (voice.c unison_spread): both oscillators moved by r (Q32) of a turn of the note,

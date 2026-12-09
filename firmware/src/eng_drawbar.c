@@ -278,6 +278,8 @@ static const preset_t DRAWBAR_PRESETS[] = {
     {"CHURCH ORG", {12, 0, 0, 0, 0, 10, 0, 1}, {20, 64, 127, 60}, 0, 0, FX(0, 10, 0, 56)},
     {"DRIFTWOOD", {0, 0, 0, -3, 0, 10, 20, 1}, {60, 70, 127, 80}, 0, 0, FX(0, 60, 20, 60), XP(P_ITYPE + 1, 5, P_IA + 1, 104, P_IB + 1, 104, P_LD_PIT + 1, 1, P_LRATE + 1, 16)},
     {"ORGAN BASS", {3, 2, 0, -4, 0, 30, 20, 0}, {0, 60, 110, 20}, 0, 1, FX(0, 0, 0, 4), XP(P_TRANS + 1, -12)},
+    /* (mod) PLUCK page: soft, bubbly Juno brass and plucks */
+    {"JAZZ ORGAN", {4, 0, 0, 0, 2, 50, 8, 1}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 0, 22)},   /* (SLOOP's own) */
 };
 
 static const engine_t ENG_DRAWBAR = {
