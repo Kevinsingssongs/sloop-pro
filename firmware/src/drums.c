@@ -95,14 +95,26 @@ static const uint8_t LANE_OF_GM[81 - 35 + 1] = {
 #define DRUM_DEC_MIN (-4)
 #define DRUM_DEC_MAX 3
 static int8_t drum_tune[DRUM_LANES], drum_dec[DRUM_LANES];
+/* (mod) each sound's PAN on the SOUND page (KNOB 4): -7 (left) .. 0 (centre, as before) .. +7 (right), on top of the
+ * drum track's PAN; kept with the project and each section (project.c drum_pan_put). With the SLICER on the drums the
+ * kit is mixed mono first (slicer.c), and the sounds' pans are not heard */
+#define DRUM_PAN_MIN (-7)
+#define DRUM_PAN_MAX 7
+static int8_t drum_pan[DRUM_LANES];
 static const uint8_t DK_SMP[4] = {47, 60, 74, 87};   /* a sample's DECAY -4 .. -1: -60 dB in 60, 120, 250, 500 ms */
 #define DRUM_CLICK(n) ((n) == 76u || (n) == 77u)    /* (the click's wood block: no lane, never tuned) */
 static uint32_t lane_of_note(uint32_t note);
+static void drum_pan_gains(const voice_t *v, int32_t gl, int32_t gr, int32_t *vl, int32_t *vr)
+{
+    int32_t p = DRUM_CLICK(v->note) ? 0 : drum_pan[lane_of_note(v->note)];
+    *vl = p > 0 ? gl * (7 - p) / 7 : gl;
+    *vr = p < 0 ? gr * (7 + p) / 7 : gr;
+}
 static int drum_tweaked(void)
 {
     uint32_t l;
     for (l = 0; l < DRUM_LANES; l++)
-        if (drum_tune[l] || drum_dec[l])
+        if (drum_tune[l] || drum_dec[l] || drum_pan[l])
             return 1;
     return 0;
 }
@@ -387,8 +399,10 @@ static inline void drums_mix(int32_t *ml, int32_t *mr, int32_t *rev, int32_t *dl
     for (k = 0; k < NDRUM; k++) {               /* synthesised voices: render, then as below */
         voice_t *v = &drums.v[k];
         uint32_t m = n < CTL ? n : CTL;             /* (the mix runs in blocks of CTL) */
+        int32_t vl, vr;
         if (!v->active || !drums.synth[k])
             continue;
+        drum_pan_gains(v, gl, gr, &vl, &vr);        /* (mod) the sound's own pan */
         if (!ds_render(&drums.ds[k], ds_buf, m))
             v->active = 0;
         for (i = 0; i < m; i++) {
@@ -400,8 +414,8 @@ static inline void drums_mix(int32_t *ml, int32_t *mr, int32_t *rev, int32_t *dl
                 mono[i] += s;
                 continue;
             }
-            ml[i] += (s * gl) >> 12;
-            mr[i] += (s * gr) >> 12;
+            ml[i] += (s * vl) >> 12;
+            mr[i] += (s * vr) >> 12;
             if (send)
                 rev[i] += mulq15(s, send);
             if (dsend)
@@ -419,9 +433,10 @@ static inline void drums_mix(int32_t *ml, int32_t *mr, int32_t *rev, int32_t *dl
             continue;
         z = drum_zone_of(v);
         uint32_t frac = v->ph[1], stepq = (uint32_t)v->s[5];   /* Q16 source samples per output (drum_on) */
-        int32_t g;
+        int32_t g, vl, vr;
         if (!v->active)
             continue;
+        drum_pan_gains(v, gl, gr, &vl, &vr);        /* (mod) the sound's own pan */
         g = mulq15(lvl, v->vel * 258);
         g += g * 3 >> 2;                           /* x1.75 (+5 dB): as loud as the synthesised kits */
         for (i = 0; i < n; i++) {
@@ -461,8 +476,8 @@ static inline void drums_mix(int32_t *ml, int32_t *mr, int32_t *rev, int32_t *dl
                 mono[i] += s;
                 continue;
             }
-            ml[i] += (s * gl) >> 12;
-            mr[i] += (s * gr) >> 12;
+            ml[i] += (s * vl) >> 12;
+            mr[i] += (s * vr) >> 12;
             if (send)
                 rev[i] += mulq15(s, send);
             if (dsend)

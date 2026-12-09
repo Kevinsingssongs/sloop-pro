@@ -677,6 +677,7 @@ UI_SMALL static void project_new(void)
     TDRUM->p[P_E0] = DRUM_DEFAULT_KIT;
     memset(drum_tune, 0, sizeof drum_tune);             /* (2.7) every drum sound as the kit has it */
     memset(drum_dec, 0, sizeof drum_dec);
+    memset(drum_pan, 0, sizeof drum_pan);               /* (mod) every drum sound in the centre */
     drum_mute = 0;                                      /* (2.6: the live mutes) */
     for (i = 0; i < G_COUNT; i++)
         if (i != G_SLOT && i != G_DRCH && i != G_SYNC && i != G_MIDI && i != G_ROUTE && (i < G_CH1 || i > G_CHOTH) &&
@@ -715,6 +716,10 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
             select_engine((TSEL->eng_req + (steps > 0 ? 1u : NENGINES - 1u)) % NENGINES);
         } else if (slot == 3u && !is_drum(TSEL)) {          /* (2.7) KNOB 4: FAV, right adds the sound, left removes it */
             fav_toggle(steps > 0);
+        } else if (slot == 0u) {                            /* (mod) the drum track: KNOB 1 the kit, */
+            TDRUM->p[P_E0] = (int16_t)clamp(TDRUM->p[P_E0] + steps, 0, DRUM_KITS - 1);
+        } else if (slot == 3u) {                            /* KNOB 4 FAV: right adds the kit, left removes it */
+            kfav_toggle(steps > 0);
         }
         return;
     }
@@ -1378,6 +1383,34 @@ UI_SMALL static void ui_input(void)
         for (p = 0; h && p < SMK_NPAD; p++)
             if ((h >> p) & 1u && pick_shown())
                 pick_select(p);                         /* reading order, as the screen */
+    }
+    if (!is_drum(TSEL))
+        pick_syn = song.sel;                            /* (mod) the synth track the favourite sounds go to */
+    if (!ui.menu) {   /* (mod) SEQ PLAY tapped: the favourite sounds on the pads; SEQ REC tapped: the favourite drum kits
+                       * (ui_pick.c pick_fav_open). Held 0.6 s: PLAY / REC as before (start / stop, record arm / off) */
+        static uint32_t fp_t0[2];
+        static uint8_t fp_down[2];
+        uint32_t i, bb[2];
+        bb[0] = 1u << panel.btn[B_PLAY];
+        bb[1] = 1u << panel.btn[B_REC];
+        for (i = 0; i < 2u; i++) {
+            if (pressed & bb[i]) {
+                pressed &= ~bb[i];
+                fp_down[i] = 1;
+                fp_t0[i] = fm1_ms;
+            } else if (fp_down[i] && !(fm1_in.buttons & bb[i])) {     /* let go before 0.6 s: a tap */
+                fp_down[i] = 0;
+                fb_close();
+                pick_fav_open(i ? PF_KITS : PF_SOUNDS);
+            } else if (fp_down[i] && fm1_ms - fp_t0[i] >= 600u) {     /* held: the button's own job */
+                fp_down[i] = 0;
+                if (i)
+                    rec_toggle();
+                else if (!ft_owns_press())
+                    transport_req = song.playing ? 2 : 1;
+                ui.force = 1;
+            }
+        }
     }
     if (home == BT_TAP && (fb_shown() || pick_shown())) {   /* PATCH tapped: closes the FADER BANK screen / picker */
         if (fb_shown())

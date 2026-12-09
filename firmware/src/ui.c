@@ -885,14 +885,70 @@ UI_SMALL static void fav_toggle(int add)                      /* KNOB 4 on the P
     fav_dirty = 1;
     ui.force = 1;
 }
+/* (mod) favourite drum kits: up to 16 kits (drums.c DRUM_KIT_NAMES indices), in the order added, kept in the settings'
+ * side record after the sound favourites. Added and removed on the PRESETS page with the drum track selected (KNOB 4,
+ * as the sounds); SEQ REC shows them on the pads (ui_pick.c PF_KITS) */
+#define KFAV_NONE 0xFFu
+static uint8_t kfav[FAV_N] = {KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE,
+                              KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE, KFAV_NONE};
+UI_SMALL static uint32_t kfav_list(uint8_t *b)                /* the favourite kits, in order (kits that exist) */
+{
+    uint32_t i, n = 0;
+    for (i = 0; i < FAV_N; i++)
+        if (kfav[i] < DRUM_KITS)
+            b[n++] = kfav[i];
+    return n;
+}
+UI_SMALL static int kfav_has(uint32_t kit)
+{
+    uint32_t i;
+    for (i = 0; i < FAV_N; i++)
+        if (kfav[i] == kit)
+            return 1;
+    return 0;
+}
+UI_SMALL static void kfav_toggle(int add)                     /* KNOB 4 on the PRESETS page, drum track */
+{
+    uint32_t kit = drum_kit(), i;
+    if (add) {
+        if (kfav_has(kit)) {
+            ui_message("FAV: ALREADY");
+            return;
+        }
+        for (i = 0; i < FAV_N && kfav[i] < DRUM_KITS; i++)
+            ;
+        if (i == FAV_N) {
+            ui_message("FAV KITS FULL (16)");
+            return;
+        }
+        kfav[i] = (uint8_t)kit;
+        ui_message("FAV KIT ADDED");
+    } else {
+        for (i = 0; i < FAV_N && kfav[i] != kit; i++)
+            ;
+        if (i == FAV_N)
+            return;
+        for (; i + 1u < FAV_N; i++)                  /* (the order kept) */
+            kfav[i] = kfav[i + 1u];
+        kfav[FAV_N - 1u] = KFAV_NONE;
+        ui_message("FAV KIT REMOVED");
+    }
+    fav_dirty = 1;
+    ui.force = 1;
+}
 /* (2.7) the settings' side record: the theme (40 bytes, zero: none), then the favourites (ui.c fav) with a magic and a
- * CRC. A 2.7 beta wrote the theme alone (the rest erased: no favourites); an older SLOOP never reads it */
+ * CRC. A 2.7 beta wrote the theme alone (the rest erased: no favourites); an older SLOOP never reads it.
+ * (mod) then the favourite kits, with their own magic and CRC: a record without them (80 bytes) reads as none */
 #define FAVS_MAGIC 0x31564146u                      /* "FAV1" */
+#define KFAVS_MAGIC 0x314B4146u                     /* "FAK1" */
 typedef struct {
     theme_t th;
     uint32_t fmagic;
     uint16_t fav[FAV_N];
     uint32_t fcrc;
+    uint32_t kmagic;
+    uint8_t kfav[FAV_N];
+    uint32_t kcrc;
 } side_rec_t;
 UI_SMALL static void side_fill(side_rec_t *r)                /* what the settings' side record holds now */
 {
@@ -902,6 +958,9 @@ UI_SMALL static void side_fill(side_rec_t *r)                /* what the setting
     r->fmagic = FAVS_MAGIC;
     memcpy(r->fav, fav, sizeof fav);
     r->fcrc = st_crc32(&r->fmagic, 4u + sizeof r->fav);
+    r->kmagic = KFAVS_MAGIC;
+    memcpy(r->kfav, kfav, sizeof kfav);
+    r->kcrc = st_crc32(&r->kmagic, 4u + sizeof r->kfav);
 }
 UI_SMALL static void side_take(side_rec_t *r)                /* a side record read back: what checks out (theme, favourites) */
 {
@@ -911,6 +970,8 @@ UI_SMALL static void side_take(side_rec_t *r)                /* a side record re
     }
     if (r->fmagic == FAVS_MAGIC && r->fcrc == st_crc32(&r->fmagic, 4u + sizeof r->fav))
         memcpy(fav, r->fav, sizeof fav);
+    if (r->kmagic == KFAVS_MAGIC && r->kcrc == st_crc32(&r->kmagic, 4u + sizeof r->kfav))
+        memcpy(kfav, r->kfav, sizeof kfav);
 }
 /* the PRESETS list: the favourites, then every factory sound by kind, then the user presets */
 UI_SMALL static uint32_t preset_pos(uint32_t *total)

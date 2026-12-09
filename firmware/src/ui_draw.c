@@ -460,6 +460,18 @@ UI_SMALL static void graph_browse(void)
 {
     uint32_t total, cur = preset_pos(&total), e, k;
     int32_t row;
+    if (is_drum(TSEL)) {                                 /* (mod) the drum track: the kits, FAV beside the favourites */
+        for (row = -3; row <= 3; row++) {
+            int32_t y = 4 + (row + 3) * 17;
+            uint32_t n = (drum_kit() + DRUM_KITS * 4u + (uint32_t)row) % DRUM_KITS;
+            int sel = row == 0;
+            if (sel)
+                cv_rect(4, y + 6, 3, 3, C_WHITE);
+            cv_text(14, y, &FONT_S, kfav_has(n) ? "FAV" : "KIT", sel ? C_GRAY : C_DIM);
+            cv_text(54, y, &FONT_S, DRUM_KIT_NAMES[n], sel ? C_WHITE : C_GRAY);
+        }
+        return;
+    }
     if (!total)
         return;
     for (row = -3; row <= 3; row++) {
@@ -950,6 +962,17 @@ UI_SMALL static void draw_columns(void)
         draw_column(2, "LEN", val, unit, VAL(2u), RATIO(&TP[P_SLEN], t->p[P_SLEN]), ICON_AUTO);
         param_format(&TP[P_PAN], t->p[P_PAN], val, &unit);
         draw_column(3, "PAN", val, unit, VAL(3u), RATIO(&TP[P_PAN], t->p[P_PAN]), param_icon(&TP[P_PAN], t->p[P_PAN]));
+        return;
+    }
+    if (cur_page()->graph == GR_BROWSE && is_drum(TSEL)) {   /* (mod) the drum track: KIT, FAV (KNOB 4) */
+        char u[8];
+        fmt_int(val, (int32_t)drum_kit() + 1);
+        str_cpy(u, "/", 8);
+        fmt_int(u + 1, (int32_t)DRUM_KITS);
+        draw_column(0, "KIT", val, u, VAL(0u), -1, ICON_NONE);
+        draw_column(1, "", "", "", C_HI, -1, ICON_AUTO);
+        draw_column(2, "", "", "", C_HI, -1, ICON_AUTO);
+        draw_column(3, "FAV", kfav_has(drum_kit()) ? "ON" : "--", "", VAL(3u), -1, ICON_NONE);
         return;
     }
     if (cur_page()->graph == GR_BROWSE) {

@@ -448,6 +448,34 @@ int main(void)
         memset(drum_tune, 0, sizeof drum_tune), memset(drum_dec, 0, sizeof drum_dec);
         bad += check("2.7 drum SOUND page: TUNE and DECAY of the 16 sounds kept in a project and a section; an older one: none", ok);
     }
+    {   /* (mod) each drum sound's PAN: kept in a project and a section (the drum track's unused LFO words, a mark in its
+         * P_LD_PIT), with TUNE and DECAY; the drum track's LFO values back to their defaults; an older project: centre */
+        uint32_t l;
+        for (l = 0; l < DRUM_LANES; l++)
+            drum_pan[l] = (int8_t)((int32_t)(l % 15u) - 7), drum_tune[l] = (int8_t)((int32_t)(l % 4u)), drum_dec[l] = -1;
+        proj_capture(&q2);
+        memset(drum_pan, 0, sizeof drum_pan), memset(drum_tune, 0, sizeof drum_tune), memset(drum_dec, 0, sizeof drum_dec);
+        proj_apply(&q2, 0);                        /* (a section) */
+        ok = 1;
+        for (l = 0; l < DRUM_LANES; l++)
+            ok &= drum_pan[l] == (int8_t)((int32_t)(l % 15u) - 7) && drum_tune[l] == (int8_t)(l % 4u) && drum_dec[l] == -1;
+        proj_apply(&q2, 1);                        /* (a load) */
+        for (l = 0; l < DRUM_LANES; l++)
+            ok &= drum_pan[l] == (int8_t)((int32_t)(l % 15u) - 7);
+        for (l = P_LRATE; l <= P_LD_PIT; l++)
+            ok &= TDRUM->p[l] == TP[l].def;
+        q2.t[TRK_DRUM].p[P_LD_PIT] = 0;            /* (as an older SLOOP saves it) */
+        proj_apply(&q2, 1);
+        for (l = 0; l < DRUM_LANES; l++)
+            ok &= !drum_pan[l];
+        drum_pan[5] = 7;
+        proj_capture(&q2);
+        q2.t[TRK_DRUM].p[P_LRATE + 1] ^= 0x40;       /* (damaged: the check fails) */
+        proj_apply(&q2, 1);
+        ok &= !drum_pan[5];
+        memset(drum_pan, 0, sizeof drum_pan), memset(drum_tune, 0, sizeof drum_tune), memset(drum_dec, 0, sizeof drum_dec);
+        bad += check("mod: drum SOUND page PAN of the 16 sounds kept in a project and a section; an older or damaged one: centre", ok);
+    }
     {   /* what format 6 packs in fewer bits holds every value: the byte parameters (P_ITYPE .. P_LPOL: 0..255), TEXTURE's
          * SRC (4 bits), WHEN and DUCK (1), RATE (a byte), LEVEL and TONE + 64 (7 bits each) */
         uint32_t k;

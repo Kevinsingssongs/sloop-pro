@@ -37,6 +37,32 @@ int main(int argc,char **argv)
         for(k=0;k<NDRUM;k++)assert(!drums.v[k].active);
         for(k=0;k<i;k++)assert(energy[k]!=energy[i]);
     }
+    /* (mod) each sound's PAN: the kick hard right is silent on the left, the snare hard left silent on the right,
+     * a sound in the centre as before (both sides alike); a sampled kit and a synthesised one */
+    {
+        uint32_t kt, kits[2]={0u,DRUM_DEFAULT_KIT};
+        for(kt=0;kt<2u;kt++){
+            uint64_t el[3]={0},er[3]={0};
+            uint32_t c;
+            for(c=0;c<3u;c++){
+                memset(&drums,0,sizeof drums);drums.set=-2;
+                memset(drum_pan,0,sizeof drum_pan);
+                TDRUM->p[P_E0]=(int16_t)kits[kt];TDRUM->p[P_PAN]=0;
+                if(c==0)drum_pan[0]=DRUM_PAN_MAX;          /* kick: right */
+                if(c==1)drum_pan[2]=DRUM_PAN_MIN;          /* snare: left */
+                drum_on(c==1?38:36,110);
+                for(j=0;j<FS/2u/CTL;j++){
+                    int32_t l[CTL]={0},r[CTL]={0},rev[CTL]={0},dl[CTL]={0};
+                    drums_render(l,r,rev,dl,CTL);
+                    for(k=0;k<CTL;k++){el[c]+=l[k]<0?-l[k]:l[k];er[c]+=r[k]<0?-r[k]:r[k];}
+                }
+            }
+            assert(el[0]*1000u<er[0] && er[0]>10000);    /* (what is left: the ended voice's declick tail, mono) */
+            assert(er[1]*1000u<el[1] && el[1]>10000);
+            assert(el[2]==er[2] && el[2]>10000);
+        }
+        memset(drum_pan,0,sizeof drum_pan);
+    }
     /* LIVE metronome (seq.c click_tick): 120 BPM, 2 s = 4 beats; REC mode clicks only while a
      * track records, ON always while playing, OFF never; the first beat of the bar is louder */
     for(v=0;v<4;v++) {

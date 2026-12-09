@@ -5,11 +5,18 @@
  * (as PRESETS does) and plays a short preview; < > step the pages. KNOB BANK pins it open; a PRESETS
  * turn opens it for PICK_MS. Pad hits never reach the notes while it is up (smk_input.h smk_pad_pick). */
 #define PICK_MS 1500u
-enum { PK_USER = 8, PK_KITS = 9 };
-static const char *const PICK_KIND[10] = {"BASS", "KEYS", "ORGN", "PAD", "LEAD", "PLCK", "STAB", "FX", "USER", "KITS"};
-static const uint8_t PICK_RGB[10][3] = {           /* a colour a kind (pads and screen) */
+enum { PK_USER = 8, PK_KITS = 9, PK_FAVS = 10, PK_FKITS = 11, PK_N = 12 };
+static const char *const PICK_KIND[PK_N] = {"BASS", "KEYS", "ORGN", "PAD", "LEAD", "PLCK", "STAB", "FX", "USER", "KITS",
+                                            "FAV SOUNDS", "FAV KITS"};
+static const uint8_t PICK_RGB[PK_N][3] = {         /* a colour a kind (pads and screen) */
     {255, 40, 40},  {255, 140, 0},  {255, 220, 0}, {40, 220, 80},  {0, 200, 255},
-    {60, 80, 255},  {170, 60, 255}, {255, 60, 170}, {220, 210, 170}, {255, 98, 26}};
+    {60, 80, 255},  {170, 60, 255}, {255, 60, 170}, {220, 210, 170}, {255, 98, 26},
+    {0, 220, 200},  {255, 170, 40}};
+/* (mod) the favourites on the pads: SEQ PLAY tapped shows the 16 favourite sounds (PF_SOUNDS), SEQ REC the 16
+ * favourite drum kits (PF_KITS) (ui_input.c). A pad loads it, and the pads go back to playing (pick_close).
+ * The favourite sounds load into a synth track: the selected one, else the synth track selected last (pick_syn) */
+enum { PF_NONE, PF_SOUNDS, PF_KITS };
+static uint8_t pick_fav, pick_syn;
 static uint8_t pick_pin, pick_tmp, pick_sel = 0xFF;
 static uint16_t pick_page;
 static uint32_t pick_t, pick_frame;                /* last touch (ms); the frame drawn last */
@@ -19,18 +26,46 @@ typedef struct { uint16_t first, len, sub, nsub, kind; } pick_pg_t;
 static uint32_t pick_total(void)
 {
     uint32_t total;
+    if (pick_fav) {
+        uint32_t b[FAV_N];
+        uint8_t kb[FAV_N];
+        return pick_fav == PF_KITS ? kfav_list(kb) : fav_list(b);
+    }
     if (is_drum(TSEL))
         return DRUM_KITS;
     preset_pos(&total);
     return total;
 }
-static uint32_t pick_cur(void)
+static uint32_t pick_cur(void)                     /* (favourites: 0xFFFF when the current one is not one of them) */
 {
-    uint32_t total;
+    uint32_t total, i, n;
+    if (pick_fav == PF_KITS) {
+        uint8_t kb[FAV_N];
+        n = kfav_list(kb);
+        for (i = 0; i < n; i++)
+            if (kb[i] == drum_kit())
+                return i;
+        return 0xFFFFu;
+    }
+    if (pick_fav == PF_SOUNDS) {
+        uint32_t b[FAV_N], cur;
+        if (is_drum(TSEL))
+            return 0xFFFFu;
+        n = fav_list(b);
+        cur = base_pos(&total);
+        if (fav_at >= 0 && (uint32_t)fav_at < n && b[fav_at] == cur)
+            return (uint32_t)fav_at;
+        for (i = 0; i < n; i++)
+            if (b[i] == cur)
+                return i;
+        return 0xFFFFu;
+    }
     return is_drum(TSEL) ? drum_kit() : preset_pos(&total);
 }
 static uint32_t pick_kind_of(uint32_t n)
 {
+    if (pick_fav)
+        return pick_fav == PF_KITS ? PK_FKITS : PK_FAVS;
     if (is_drum(TSEL))
         return n >= DRUM_USR ? PK_USER : PK_KITS;
     return n < NBANK ? BANK[n].kind : PK_USER;
@@ -38,6 +73,25 @@ static uint32_t pick_kind_of(uint32_t n)
 static void pick_name(uint32_t n, char *b)        /* 13 bytes */
 {
     uint32_t k, e;
+    if (pick_fav == PF_KITS) {
+        uint8_t kb[FAV_N];
+        uint32_t nk = kfav_list(kb);
+        str_cpy(b, n < nk ? DRUM_KIT_NAMES[kb[n] % DRUM_KITS] : "FAV KITS", 13);
+        return;
+    }
+    if (pick_fav == PF_SOUNDS) {
+        uint32_t fb[FAV_N], nf = fav_list(fb);
+        if (n >= nf) {
+            str_cpy(b, "FAV SOUNDS", 13);
+            return;
+        }
+        e = base_at(fb[n], &k);
+        if (e == NENGINES)
+            up_name(k, b);
+        else
+            str_cpy(b, ENGINES[e]->presets[k].name, 13);
+        return;
+    }
     if (is_drum(TSEL)) {
         str_cpy(b, DRUM_KIT_NAMES[n % DRUM_KITS], 13);
         return;
@@ -119,16 +173,22 @@ static int pick_shown(void)
 static void pick_close(void)
 {
     pick_pin = pick_tmp = 0;
+    pick_fav = PF_NONE;
 }
 static void pick_pin_toggle(void)                  /* KNOB BANK */
 {
     pick_pin = !pick_pin && !ui.menu;
     pick_tmp = 0;
+    pick_fav = PF_NONE;
     if (pick_pin)
         pick_home();
 }
 static void pick_open_tmp(void)                    /* a PRESETS turn: the current sound's page */
 {
+    if (pick_fav) {                                /* (from the favourites: the whole list again) */
+        pick_fav = PF_NONE;
+        pick_pin = 0;
+    }
     pick_tmp = 1;
     pick_t = fm1_ms;
     pick_k4_until = ms_deadline(150u);
@@ -151,6 +211,27 @@ static void pick_select(uint32_t w)                /* white key / cell w (0..15)
     if (!pick_info(&pg) || w >= pg.len)
         return;
     n = pg.first + w;
+    if (pick_fav == PF_KITS) {                     /* (mod) a favourite kit: loaded, the pads play again */
+        uint8_t kb[FAV_N];
+        if (n < kfav_list(kb)) {
+            TDRUM->p[P_E0] = (int16_t)kb[n];
+            audition_req(1u << 0 | 1u << 4, 0u);
+        }
+        pick_close();
+        ui.force = 1;
+        return;
+    }
+    if (pick_fav == PF_SOUNDS) {                   /* (mod) a favourite sound: into the synth track, the pads play again */
+        if (!is_drum(TSEL)) {
+            preset_go(n);                          /* (the PRESETS list: the favourites first, n is the n-th) */
+#if BOARD_SMK37
+            pick_aud_req = 60u + 1u;
+#endif
+        }
+        pick_close();
+        ui.force = 1;
+        return;
+    }
     if (is_drum(TSEL)) {
         TDRUM->p[P_E0] = (int16_t)n;
         audition_req(1u << 0 | 1u << 4, 0u);      /* kick + closed hat */
@@ -163,9 +244,33 @@ static void pick_select(uint32_t w)                /* white key / cell w (0..15)
     ui.force = 1;
 }
 
+/* (mod) SEQ PLAY (PF_SOUNDS) / SEQ REC (PF_KITS) tapped: the favourites on the pads, open until a pad is hit, the same
+ * button is tapped again, or HOME (PATCH). None yet: a message how to add them */
+static void pick_fav_open(uint32_t mode)
+{
+    if (pick_shown() && pick_fav == mode) {        /* tapped again: closed */
+        pick_close();
+        ui.force = 1;
+        return;
+    }
+    pick_close();
+    if (mode == PF_SOUNDS && is_drum(TSEL))        /* the sounds go to a synth track: the one selected last */
+        track_select(pick_syn % TRK_DRUM);
+    pick_fav = (uint8_t)mode;
+    if (!pick_total()) {
+        pick_fav = PF_NONE;
+        ui_message(mode == PF_KITS ? "NO FAV KITS: PRESETS K4" : "NO FAV SOUNDS: PRESETS K4");
+        ui.force = 1;
+        return;
+    }
+    pick_pin = 1;
+    pick_home();
+    ui.force = 1;
+}
+
 static uint16_t pick_col(uint32_t kind, uint32_t sh)   /* the kind's colour, >> sh */
 {
-    const uint8_t *c = PICK_RGB[kind % 10u];
+    const uint8_t *c = PICK_RGB[kind % PK_N];
     return RGB(c[0] >> sh, c[1] >> sh, c[2] >> sh);
 }
 #if BOARD_SMK37
@@ -176,7 +281,7 @@ static void pick_leds(void)                         /* the current sound white, 
     const uint8_t *c;
     if (!pick_info(&pg))
         pg.len = 0;
-    c = PICK_RGB[pg.kind % 10u];
+    c = PICK_RGB[pg.kind % PK_N];
     for (w = 0; w < 16u; w++) {
         uint32_t p = w;                            /* reading order: pads 0..7 the top row */
         if (w >= pg.len)
@@ -207,7 +312,7 @@ static void pick_draw(void)
         return;
     shown = sig;
     pick_name(cur, nm);
-    str_cpy(foot, PICK_KIND[pg.kind % 10u], sizeof foot);
+    str_cpy(foot, PICK_KIND[pg.kind % PK_N], sizeof foot);
     if (pg.nsub > 1u) {
         uint32_t n = str_len(foot);
         foot[n++] = ' ';

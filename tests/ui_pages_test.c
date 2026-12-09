@@ -1372,7 +1372,13 @@ int main(int argc, char **argv)
             encs[panel.enc[EN_K2]] = 20; frame();
             encs[panel.enc[EN_K1]] = 1; frame();
             encs[panel.enc[EN_K4]] = -3; frame();
-            check(drum_lane == 3 && drum_tune[2] == 7 && song.g[G_DRLVL] == lv0 - 3, "sound: TUNE stops at +7; KNOB 1 the next sound, KNOB 4 the drums' level");
+            check(drum_lane == 3 && drum_tune[2] == 7 && drum_pan[3] == -3 && drum_pan[2] == 0 && song.g[G_DRLVL] == lv0,
+                  "sound: TUNE stops at +7; KNOB 1 the next sound, KNOB 4 its PAN (mod: was the drums' level)");
+            encs[panel.enc[EN_K4]] = -20; frame();
+            check(drum_pan[3] == DRUM_PAN_MIN, "sound: PAN stops at L7 (mod)");
+            encs[panel.enc[EN_K4]] = 30; frame();
+            check(drum_pan[3] == DRUM_PAN_MAX, "sound: PAN stops at R7 (mod)");
+            drum_pan[3] = 0;
             song.g[G_DRLVL] = (int16_t)lv0;
             memset(drum_tune, 0, sizeof drum_tune), memset(drum_dec, 0, sizeof drum_dec);
             encs[panel.enc[EN_SELECT]] = -1; frame();

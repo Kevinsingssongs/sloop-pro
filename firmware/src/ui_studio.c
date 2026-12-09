@@ -399,7 +399,8 @@ UI_SMALL static void drum_screen_draw(void)
     }
     sig = drum_page + drum_lane * 7u + drum_cursor * 101u + song.playing * 71u + len * 3u + ui.sheet * 7919u +
           (uint32_t)(TDRUM->micro[drum_cursor] + 64) * 104729u + step_fill(TDRUM, drum_cursor) * 13u;
-    for (i = 0; i < DRUM_LANES; i++) sig = sig * 5u + (uint32_t)(drum_tune[i] + 8) * 9u + (uint32_t)(drum_dec[i] + 4);
+    for (i = 0; i < DRUM_LANES; i++) sig = sig * 5u + (uint32_t)(drum_tune[i] + 8) * 9u + (uint32_t)(drum_dec[i] + 4) +
+                                         (uint32_t)(drum_pan[i] + 8) * 131u;   /* (mod) the PAN too */
     if (song.playing) sig = sig * 31u + TDRUM->seq_idx;
     for (i = 0; i < DRUM_LANES; i++) sig = sig * 3u + (pad_lit[i] != 0);
     for (i = 0; i < len; i++) {
@@ -456,7 +457,7 @@ UI_SMALL static void drum_screen_draw(void)
                     cv_rect(x, y, 56, 1, C_WHITE), cv_rect(x, y + 22, 56, 1, C_WHITE);
                     cv_rect(x, y, 1, 23, C_WHITE), cv_rect(x + 55, y, 1, 23, C_WHITE);
                 }
-                if (drum_page == 2u && (drum_tune[i] || drum_dec[i]))
+                if (drum_page == 2u && (drum_tune[i] || drum_dec[i] || drum_pan[i]))
                     cv_rect(x + 3, y + 3, 4, 4, TE_DRUM);
                 te_text_c(x + 28, y + 4, LANE_SHORT[i], pad_lit[i] ? C_BLACK : i == drum_lane ? C_WHITE : TE_G3);
             }
@@ -467,7 +468,7 @@ UI_SMALL static void drum_screen_draw(void)
         static char v[4][12];
         const char *val[4] = {v[0], v[1], v[2], v[3]};
         static const char *const LG[4] = {"sound", "step", "hit", "level"}, *const LK[4] = {"kit", "level", "reverb", "pan"},
-                                 *const LS[4] = {"sound", "tune", "decay", "level"};
+                                 *const LS[4] = {"sound", "tune", "decay", "pan"};   /* (mod) the sound's PAN */
         int32_t ratio[4];
         if (!drum_page) {
             const dstep_t *s = &TDRUM->dstep[drum_cursor];
@@ -487,11 +488,19 @@ UI_SMALL static void drum_screen_draw(void)
             if (drum_tune[drum_lane] > 0) { v[1][0] = '+'; fmt_int(v[1] + 1, drum_tune[drum_lane]); }
             fmt_int(v[2], drum_dec[drum_lane]);
             if (drum_dec[drum_lane] > 0) { v[2][0] = '+'; fmt_int(v[2] + 1, drum_dec[drum_lane]); }
-            fmt_int(v[3], song.g[G_DRLVL] * 100 / 127);
+            {                                          /* (mod) PAN: L7 .. C .. R7 */
+                int32_t pn = drum_pan[drum_lane];
+                if (!pn) {
+                    str_cpy(v[3], "C", 4);
+                } else {
+                    v[3][0] = pn < 0 ? 'L' : 'R';
+                    fmt_int(v[3] + 1, pn < 0 ? -pn : pn);
+                }
+            }
             ratio[0] = (int32_t)drum_lane * 1000 / (DRUM_LANES - 1);
             ratio[1] = (drum_tune[drum_lane] - DRUM_TUNE_MIN) * 1000 / (DRUM_TUNE_MAX - DRUM_TUNE_MIN);
             ratio[2] = (drum_dec[drum_lane] - DRUM_DEC_MIN) * 1000 / (DRUM_DEC_MAX - DRUM_DEC_MIN);
-            ratio[3] = song.g[G_DRLVL] * 1000 / 127;
+            ratio[3] = (drum_pan[drum_lane] - DRUM_PAN_MIN) * 1000 / (DRUM_PAN_MAX - DRUM_PAN_MIN);
             te_dials(184, LS, val, ratio, 3u, &footer);
         } else {
             fmt_int(v[0], (int32_t)kit + 1);
@@ -736,7 +745,14 @@ UI_SMALL static void drum_screen_input(uint32_t pressed, uint32_t home, uint32_t
                         audition_lane(drum_lane);
                 }
             }
-            if (k == 3) song.g[G_DRLVL] = (int16_t)clamp(song.g[G_DRLVL] + s, 0, 127);
+            if (k == 3) {                              /* (mod) PAN: the sound left / right (heard at once) */
+                int8_t nv = (int8_t)clamp(drum_pan[drum_lane] + s, DRUM_PAN_MIN, DRUM_PAN_MAX);
+                if (nv != drum_pan[drum_lane]) {
+                    drum_pan[drum_lane] = nv;
+                    if (!song.playing)
+                        audition_lane(drum_lane);
+                }
+            }
         } else {
             if (k == 0) TDRUM->p[P_E0] = (int16_t)clamp(TDRUM->p[P_E0] + s, 0, DRUM_KITS - 1);
             if (k == 1) song.g[G_DRLVL] = (int16_t)clamp(song.g[G_DRLVL] + s, 0, 127);

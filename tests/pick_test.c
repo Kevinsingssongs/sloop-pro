@@ -79,6 +79,86 @@ int main(int argc, char **argv)
     check(pick_cur() == pg.first + 2u, "drum track: a pad picks its kit");
     ui.force = 1; pick_shot("pick-drums");
     pick_close();
+
+    {   /* (mod) the favourites on the pads: SEQ REC the favourite kits, SEQ PLAY the favourite sounds */
+        uint32_t b[FAV_N], nf, kit0;
+        uint8_t kb[FAV_N];
+        for (i = 0; i < FAV_N; i++) { fav[i] = FAV_NONE; kfav[i] = KFAV_NONE; }
+        track_select(0);
+        pick_fav_open(PF_KITS);
+        check(!pick_shown() && pick_fav == PF_NONE, "fav kits: none yet, nothing opens (a message)");
+        track_select(TRK_DRUM);                    /* the PRESETS page, drum track: KNOB 4 right adds the kit */
+        TDRUM->p[P_E0] = 7; kfav_toggle(1);
+        TDRUM->p[P_E0] = 22; kfav_toggle(1);
+        TDRUM->p[P_E0] = 5; kfav_toggle(1);
+        kfav_toggle(1);
+        check(kfav_list(kb) == 3u && kb[0] == 7u && kb[1] == 22u && kb[2] == 5u, "fav kits: added in order, once each");
+        for (i = 0; i < 20u; i++) { TDRUM->p[P_E0] = (int16_t)(i % DRUM_KITS); kfav_toggle(1); }
+        check(kfav_list(kb) == 16u, "fav kits: 16 at most");
+        for (i = 0; i < 20u; i++) { TDRUM->p[P_E0] = (int16_t)(i % DRUM_KITS); kfav_toggle(0); }
+        TDRUM->p[P_E0] = 7; kfav_toggle(1);
+        TDRUM->p[P_E0] = 22; kfav_toggle(1);
+        TDRUM->p[P_E0] = 5; kfav_toggle(1);
+        TDRUM->p[P_E0] = 22; kfav_toggle(0);
+        check(kfav_list(kb) == 2u && kb[0] == 7u && kb[1] == 5u, "fav kits: KNOB 4 left removes, the order kept");
+        TDRUM->p[P_E0] = 22; kfav_toggle(1);
+        kit0 = 0;
+        TDRUM->p[P_E0] = (int16_t)kit0;
+        track_select(1);                           /* (a synth track selected: the keys keep playing it) */
+        pick_fav_open(PF_KITS);
+        np = pick_info(&pg);
+        check(pick_shown() && np == 1u && pg.len == 3u && pg.kind == PK_FKITS, "SEQ REC: the 3 favourite kits on one page");
+        ui.force = 1; pick_shot("pick-fav-kits");
+        pick_select(2);
+        check(drum_kit() == 22u && !pick_shown() && song.sel == 1u, "a pad loads its kit; the pads play again, track 2 still selected");
+        pick_fav_open(PF_KITS);
+        check(pick_cur() == 2u, "SEQ REC again: the kit playing marked");
+        pick_fav_open(PF_KITS);
+        check(!pick_shown(), "SEQ REC tapped again: closed");
+        pick_fav_open(PF_KITS);
+        pick_select(9);
+        check(drum_kit() == 22u && pick_shown(), "a pad without a kit: nothing");
+        pick_close();
+
+        pick_fav_open(PF_SOUNDS);
+        check(!pick_shown(), "fav sounds: none yet, nothing opens");
+        track_select(2);
+        preset_go(NBANK - 1u); fav_toggle(1);      /* (the list without favourites: index = base index) */
+        preset_go(1u + 3u); fav_toggle(1);         /* (one favourite now first in the list: base index 3 is 4th) */
+        nf = fav_list(b);
+        check(nf == 2u && b[0] == NBANK - 1u && b[1] == 3u, "fav sounds: two, in order");
+        track_select(TRK_DRUM);
+        pick_syn = 2;
+        pick_fav_open(PF_SOUNDS);
+        np = pick_info(&pg);
+        check(pick_shown() && song.sel == 2u && np == 1u && pg.len == 2u && pg.kind == PK_FAVS,
+              "SEQ PLAY on the drum track: the synth track selected last, its 2 favourite sounds");
+        ui.force = 1; pick_shot("pick-fav-sounds");
+        pick_select(1);
+        {
+            uint32_t tot;
+            check(!pick_shown() && base_pos(&tot) == 3u && song.sel == 2u, "a pad loads the sound into that track; the pads play again");
+        }
+        pick_fav_open(PF_SOUNDS);
+        check(pick_cur() == 1u, "SEQ PLAY again: the sound playing marked");
+        pick_open_tmp();
+        check(pick_fav == PF_NONE && pick_shown(), "a PRESETS turn: the whole list again");
+        pick_close();
+        {   /* the settings' side record keeps the favourite kits; an older 80-byte record (no kits) reads as none */
+            side_rec_t r;
+            uint8_t keep[FAV_N];
+            memcpy(keep, kfav, sizeof keep);
+            side_fill(&r);
+            for (i = 0; i < FAV_N; i++) kfav[i] = KFAV_NONE;
+            side_take(&r);
+            check(!memcmp(kfav, keep, sizeof keep), "fav kits: kept in the settings' side record");
+            memset((uint8_t *)&r + 80, 0xFF, sizeof r - 80u);
+            for (i = 0; i < FAV_N; i++) kfav[i] = KFAV_NONE;
+            side_take(&r);
+            check(kfav[0] == KFAV_NONE && fav_list(b) == 2u, "an older record: no fav kits, the sound favourites kept");
+        }
+        for (i = 0; i < FAV_N; i++) { fav[i] = FAV_NONE; kfav[i] = KFAV_NONE; }
+    }
     printf("pick: %s\n", fails ? "FAIL" : "ok");
     return fails != 0;
 }

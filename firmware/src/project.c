@@ -457,6 +457,41 @@ static void drum_tw_get(const project_t *p)
     }
 }
 
+/* (mod) the DRUMS SOUND page's PAN of each sound (drums.c drum_pan, -7 .. +7): 4 bits a sound, 16 x 4 bits in the drum
+ * track's LFO values P_LRATE .. P_LFADE (the drum track has no LFO: they were unused, fx.c / voice.c read the synth
+ * parts' only), and a mark with a check of them in its P_LD_PIT. A project without it (older, or saved by SLOOP Pro
+ * itself) opens with every sound in the centre; an unmodified SLOOP Pro clamps the values into its LFO ranges, unused */
+#define DRUM_PAN_MARK 0x5A00
+#define DRUM_PAN_W0 P_LRATE
+UI_SMALL static uint32_t drum_pan_sum(const int16_t *w)
+{
+    uint32_t i, s = 0xA5u;
+    for (i = 0; i < 4u; i++)
+        s += ((uint32_t)(uint16_t)w[i] & 0xFFu) * (i * 2u + 3u) + ((uint32_t)(uint16_t)w[i] >> 8) * (i * 2u + 4u);
+    return s & 0xFFu;
+}
+UI_SMALL static void drum_pan_put(project_t *p)
+{
+    int16_t *w = &p->t[TRK_DRUM].p[DRUM_PAN_W0];
+    uint32_t l;
+    _Static_assert(DRUM_PAN_W0 + 4 == P_LD_PIT && P_LD_PIT < PROJ_NC6, "the pans: four LFO words, then the mark");
+    for (l = 0; l < 4u; l++)
+        w[l] = 0;
+    for (l = 0; l < DRUM_LANES; l++)
+        w[l / 4u] = (int16_t)((uint16_t)w[l / 4u] | (((uint32_t)drum_pan[l] & 15u) << ((l % 4u) * 4u)));
+    p->t[TRK_DRUM].p[P_LD_PIT] = (int16_t)(DRUM_PAN_MARK | drum_pan_sum(w));
+}
+static void drum_pan_get(const project_t *p)
+{
+    const int16_t *w = &p->t[TRK_DRUM].p[DRUM_PAN_W0];
+    uint32_t l, ok = (uint16_t)p->t[TRK_DRUM].p[P_LD_PIT] == (DRUM_PAN_MARK | drum_pan_sum(w));
+    for (l = 0; l < DRUM_LANES; l++) {
+        int32_t v = ok ? (int32_t)(((uint32_t)(uint16_t)w[l / 4u] >> ((l % 4u) * 4u)) & 15u) : 0;
+        v = v >= 8 ? v - 16 : v;
+        drum_pan[l] = (int8_t)clamp(v, DRUM_PAN_MIN, DRUM_PAN_MAX);
+    }
+}
+
 UI_SMALL static void proj_capture(project_t *p)        /* what is playing now, as a project */
 {
     uint32_t i;
@@ -480,6 +515,7 @@ UI_SMALL static void proj_capture(project_t *p)        /* what is playing now, a
         memcpy(p->t[i].lock, trk[i].lock, sizeof trk[i].lock);
     }
     drum_tw_put(p);                                     /* (2.7) the drum sounds' TUNE and DECAY */
+    drum_pan_put(p);                                    /* (mod) and their PAN */
     p->sum = proj_sum(p);
 }
 
@@ -498,6 +534,7 @@ static void proj_apply(const project_t *p, int all)
     song.g[G_DRDLY] = (int16_t)clamp(p->drdly, GP[G_DRDLY].min, GP[G_DRDLY].max);   /* (a load and a section, as REV) */
     proj_tx_get(p);                                     /* GLO > TEXTURE (2.6): a load and a section */
     drum_tw_get(p);                                     /* (2.7) the drum sounds' TUNE and DECAY: a load and a section */
+    drum_pan_get(p);                                    /* (mod) and their PAN */
     for (k = 0; k < NTRK; k++) {
         track_t *t = &trk[k];
         const proj_trk_t *s = &p->t[k];
@@ -510,8 +547,11 @@ static void proj_apply(const project_t *p, int all)
                                     i >= P_E0 && i <= P_E7 ? &ENGINES[e]->edit[i - P_E0] : &TP[i];
             t->p[i] = (int16_t)clamp(pt_get(s, i), d->min, d->max);
         }
+        if (k == TRK_DRUM)                              /* (mod) the drum track's LFO words held the pans: unused here */
+            for (i = DRUM_PAN_W0; i <= P_LD_PIT; i++)
+                t->p[i] = TP[i].def;
         if (!(p->rsv[0] & 0x40u) && !t->p[P_AMODE])
-            t->p[P_AHOLD] = 0;                          /* (2.7) saved before 2.7: HOLD with the arp OFF did nothing then; it
+            t->p[P_AHOLD] = 0;                        /* (2.7) saved before 2.7: HOLD with the arp OFF did nothing then; it
                                                          * is KBD HOLD now, so it starts OFF (no note held by surprise) */
         t->preset = (uint8_t)(ENGINES[e]->npresets ? (s->preset == 0xFFu ? 0u : s->preset) % ENGINES[e]->npresets : 0u);
         memcpy(t->step, s->step, sizeof t->step);
@@ -779,7 +819,7 @@ typedef struct {
     uint32_t lights;                               /* SLOOP 2.3: the backlight (panel.c lights_word); appended,
                                                     * so 2.2 still reads its part (st_load cuts at its size) */
 } persist_t;
-_Static_assert(sizeof(side_rec_t) == 80u && sizeof(side_rec_t) <= ST_SIDE_MAX, "the side record: theme, favourites");
+_Static_assert(sizeof(side_rec_t) == 104u && sizeof(side_rec_t) <= ST_SIDE_MAX, "the side record: theme, favourites, favourite kits");
 static side_rec_t side_out;
 #define PERSIST_SIZE_V22 __builtin_offsetof(persist_t, lights)   /* the settings as 2.2 wrote them (no lights) */
 _Static_assert(sizeof(persist_t) == PERSIST_SIZE_V22 + 4u, "lights: the last word, no padding before it");
