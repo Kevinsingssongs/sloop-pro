@@ -256,8 +256,14 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
         rev_em += em - (rev_em >> 9);                   /* (~0.37 s a 1/e: the tail's own pace) */
         rev_es += es - (rev_es >> 9);
         if (rev_em > 0) {
-            int64_t b = rev_es * 32767 / rev_em;
-            int32_t bal = (int32_t)(b > 32767 ? 32767 : b < -32767 ? -32767 : b);
+            int64_t me = rev_em, se = rev_es;               /* (no 64-bit division on the chip: both scaled to 15 bits) */
+            int32_t b, bal;
+            while (me >= 32768) {
+                me >>= 1;
+                se >>= 1;
+            }
+            b = (int32_t)me ? (int32_t)se * 32767 / (int32_t)me : 0;
+            bal = b > 32767 ? 32767 : b < -32767 ? -32767 : b;
             if (bal > 0) rbl = 32767 - bal;
             if (bal < 0) rbr = 32767 + bal;
         }
