@@ -142,6 +142,14 @@ static const param_desc_t TP[P_COUNT] = {
     [P_LPOL] = PE("POL", N_LPOL, 0),
 };
 /* a preset's extra parameters (preset_t.x) into p, each clamped to its range */
+static int preset_mwf(const preset_t *pr)                  /* (mod) the sound asks for the mod wheel on the filter */
+{
+    uint32_t i;
+    for (i = 0; i + 1u < sizeof pr->x; i += 2u)
+        if (pr->x[i] == X_MWF && pr->x[i + 1u])
+            return 1;
+    return 0;
+}
 static void preset_extras(int16_t *p, const preset_t *pr)
 {
     uint32_t i;
@@ -458,6 +466,7 @@ static int page_for_drum(const page_t *pg)
 }
 /* (mod) FX > FILTER: KNOB 2 the track's reverb PAN, KNOB 3 the delay's, KNOB 4 the chorus' (drums.c kitlay, settings of
  * the keyboard: kept when quiet, project.c kitlay_save) */
+static int mw_page(const page_t *pg) { return pg->fam == FAM_LFO && pg->id[0] == P_LSYNC; }   /* (mod) LFO 2, KNOB 4 */
 static int fxpan_page(const page_t *pg) { return pg->fam == FAM_FX && pg->id[0] == P_TFLT; }
 static int32_t fxpan_get(uint32_t slot)
 {

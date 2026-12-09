@@ -67,7 +67,7 @@ static uint32_t pick_kind_of(uint32_t n)
     if (pick_fav)
         return pick_fav == PF_KITS ? PK_FKITS : PK_FAVS;
     if (is_drum(TSEL))
-        return n >= DRUM_USR ? PK_USER : PK_KITS;
+        return n >= DRUM_USR && n < DRUM_XK ? PK_USER : PK_KITS;   /* (mod: the added kits are kits) */
     return n < NBANK ? BANK[n].kind : PK_USER;
 }
 static void pick_name(uint32_t n, char *b)        /* 13 bytes */

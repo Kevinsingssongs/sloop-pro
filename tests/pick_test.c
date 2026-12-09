@@ -74,7 +74,8 @@ int main(int argc, char **argv)
     track_select(TRK_DRUM);
     pick_pin_toggle();
     np = pick_info(&pg);
-    check(np == (DRUM_USR + 15u) / 16u + (DRUM_KITS - DRUM_USR + 15u) / 16u, "drum track: the kits, 16 a page");
+    check(np == (DRUM_USR + 15u) / 16u + (DRUM_XK - DRUM_USR + 15u) / 16u + (DRUM_NX + 15u) / 16u,
+          "drum track: the kits, 16 a page (mod: the added kits after the user kits)");
     pick_select(2);
     check(pick_cur() == pg.first + 2u, "drum track: a pad picks its kit");
     ui.force = 1; pick_shot("pick-drums");

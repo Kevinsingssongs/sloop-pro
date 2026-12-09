@@ -388,6 +388,8 @@ static void unison_spread(track_t *t, voice_t *v, uint32_t r)
         fm6_spread(t, v, r);
     else if (e == &ENG_SAMPLE)
         sample_spread(t, v, r);
+    else if (e == &ENG_PHYS)
+        phys_spread(t, v, r);                        /* (mod) PIANO: its strike's phase */
 #if FELUCCA_SLICE
     else if (e == &ENG_SLICE)
         ;                                            /* (slices: as played) */
@@ -869,6 +871,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             v->penv = (int16_t)(v->penv - ((v->penv * 590 + 32767) >> 15));
         if (!env && !m.amp0 && v->stage == 2 && !eng_sampled(e))
             continue;                                   /* held at a silent sustain (SUS 0): nothing to render */
+        int32_t mwcut = 0;                              /* (mod) the mod wheel on the filter */
         {   /* the pitch in 1/4096 semitone: glide, LFO, the pitch envelope; the fraction goes into the increment */
             int32_t q = (v->pitch_cur << 8) + v->pitch_frac + ((lfo * p[P_LD_PIT] * 3) >> 7) +
                         ((v->penv * p[P_ED_PIT] * 3) >> 7) + bendq;
@@ -877,7 +880,11 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
                 uint32_t ph = fm1_ticks() * SMK_VIB_K;
                 int32_t tri = (int32_t)((ph >> 15) & 0xFFFFu);
                 tri = (ph & 0x80000000u ? 0xFFFF - tri : tri) - 32768;   /* triangle, +-32767 */
-                q += perf_bend + ((tri * perf_modw) >> 10);
+                if ((mw_filt >> (uint32_t)(t - trk)) & 1u)
+                    mwcut = perf_modw * 160;            /* (mod) the mod wheel on the filter: up to +80 */
+                else
+                    q += (tri * perf_modw) >> 10;
+                q += perf_bend;
             }
 #endif
             pitch = (q >> 8) + tune;
@@ -888,7 +895,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             if (m.fine)                                 /* unison detune, fine tune and the fraction */
                 m.inc += (uint32_t)((int32_t)(m.inc >> 12) * m.fine);
         }
-        m.cutoff = ((lfo * p[P_LD_FLT]) >> 7) + ((m.envq15 * p[P_ED_FLT]) >> 7);
+        m.cutoff = ((lfo * p[P_LD_FLT]) >> 7) + ((m.envq15 * p[P_ED_FLT]) >> 7) + mwcut;
         if (v->vel > 110)                               /* accent opens the filter with the env */
             m.cutoff += (m.envq15 * 24) >> 7;
         m.shape = (64 << 8) + ((lfo * p[P_LD_SHP]) >> 7) + ((m.envq15 * p[P_ED_SHP]) >> 7);

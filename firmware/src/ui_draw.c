@@ -1091,6 +1091,11 @@ UI_SMALL static void draw_columns(void)
             draw_column(c, FPL[c - 1u], val, c == 1u ? "TRK" : "ALL", VAL(c), (v + 7) * 1000 / 14, ICON_NONE);
             continue;
         }
+        if (c == 3u && mw_page(cur_page()) && !is_drum(TSEL)) {   /* (mod) LFO 2: the mod wheel's job */
+            int on = (mw_filt >> song.sel) & 1u;
+            draw_column(3, "MODWH", on ? "FILT" : "VIB", "WHEEL", VAL(3u), on ? 1000 : 0, ICON_NONE);
+            continue;
+        }
         if (!d || !d->label || d->label[0] == '-') {
             draw_column(c, "", "", "", C_HI, -1, ICON_AUTO);
             continue;

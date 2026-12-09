@@ -574,5 +574,41 @@
   "CLAVE": 0.25,
   "KICK2": 4.0,
   "SNARE2": 5.75
+ },
+ "BRUSHES": {
+  "KICK": 4.25,
+  "SNARE": 10.5,
+  "CLAP": 19.25,
+  "CHH": 18.5,
+  "OHH": 12.0,
+  "TOMLO": 2.5,
+  "TOMHI": 2.25,
+  "CRASH": 1.0,
+  "RIDE": 4.75,
+  "SHAKER": 1.5,
+  "CONGA": -0.25,
+  "RIM": 9.25,
+  "COWBELL": 5.25,
+  "CLAVE": 1.75,
+  "KICK2": 3.75,
+  "SNARE2": 15.5
+ },
+ "LOFI HOP": {
+  "KICK": 1.5,
+  "SNARE": 1.75,
+  "CLAP": 13.5,
+  "CHH": 20.0,
+  "OHH": 14.75,
+  "TOMLO": -0.25,
+  "TOMHI": -0.75,
+  "CRASH": 7.0,
+  "RIDE": 7.0,
+  "SHAKER": 6.0,
+  "CONGA": -0.25,
+  "RIM": 8.0,
+  "COWBELL": 5.5,
+  "CLAVE": 1.75,
+  "KICK2": 1.75,
+  "SNARE2": 6.25
  }
 }

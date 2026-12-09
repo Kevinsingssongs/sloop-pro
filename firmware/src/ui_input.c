@@ -411,7 +411,7 @@ UI_SMALL static void ui_leds(void)
             uint32_t snd = keys_sounding(TDRUM), kit = drum_kit();
             for (c = 0; c < 16u; c++) {               /* (mod) each pad its kit layout's colour and sound */
                 uint32_t ln = kl_lane(kit, c);
-                const uint8_t *dc = KL_RGB[kl_col(kit, c)];
+                const uint8_t *dc = kl_rgb(kit, c);
                 if (on_drum_page() && drum_page == 3u && c == kl_sel && ((fm1_ms >> 8) & 1u))
                     padled_set(SMK_PAD_OF_WHITE(c), 200, 200, 200);   /* (the PADS page: the pad picked blinks) */
                 else if (((snd >> key_of_white(ln)) & 1u) || ((pad_drum_on >> ln) & 1u))
@@ -724,6 +724,11 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
         return;                                           /* "DRUM TRACK": nothing to edit here */
     if (slot && fxpan_page(pg)) {                         /* (mod) FX > FILTER: the effects' PANs */
         fxpan_turn(slot, steps);
+        return;
+    }
+    if (slot == 3u && mw_page(pg)) {                      /* (mod) LFO 2, KNOB 4: the mod wheel, VIB / FILT */
+        if (!is_drum(TSEL) && steps && mw_set(song.sel, steps > 0))
+            settings_later = 1;
         return;
     }
     if (pg->scope == SC_STEP) {
@@ -1357,13 +1362,8 @@ UI_SMALL static void ui_input(void)
     if (pressed & (1u << SMK_BTN_LEFT | 1u << SMK_BTN_RIGHT)) {   /* < >: SEQ held: the step pages; the visualiser:
                                                                 * its style; else the pages, as SELECT (never the tempo) */
         int32_t d = (pressed >> SMK_BTN_RIGHT) & 1u ? 1 : -1;
-        if (pick_fav && pick_shown())                     /* (mod) the favourites up: the same arrow closes them, the
-                                                         * other one shows the other favourites */
-            pick_fav_open(d > 0 ? PF_SOUNDS : PF_KITS);
-        else if (pick_shown())
+        if (pick_shown())
             pick_turn(d);
-        else if (ui.home && !ui.menu && ui.layer == LY_PLAY && !vis_shown() && !smk_pad_steps && !fb_shown())
-            pick_fav_open(d > 0 ? PF_SOUNDS : PF_KITS);  /* (mod) the HOME screen: > the favourite sounds, < the kits */
         else if (fb_shown())                              /* the FADER BANK screen: the banks */
             fb_set(smk_fbank + (d > 0 ? 1u : FB_N - 1u));
         else
@@ -1433,6 +1433,32 @@ UI_SMALL static void ui_input(void)
         for (p = 0; h && p < SMK_NPAD; p++)
             if ((h >> p) & 1u && pick_shown())
                 pick_select(p);                         /* reading order, as the screen */
+    }
+    if (!ui.menu) {   /* (mod) SEQ PLAY tapped: the favourite sounds on the pads; SEQ REC tapped: the favourite drum kits
+                       * (ui_pick.c pick_fav_open; tapped again: page 2, then page 1). Held 0.6 s: PLAY / REC as before */
+        static uint32_t fp_t0[2];
+        static uint8_t fp_down[2];
+        uint32_t i, bb[2];
+        bb[0] = 1u << panel.btn[B_PLAY];
+        bb[1] = 1u << panel.btn[B_REC];
+        for (i = 0; i < 2u; i++) {
+            if (pressed & bb[i]) {
+                pressed &= ~bb[i];
+                fp_down[i] = 1;
+                fp_t0[i] = fm1_ms;
+            } else if (fp_down[i] && !(fm1_in.buttons & bb[i])) {     /* let go before 0.6 s: a tap */
+                fp_down[i] = 0;
+                fb_close();
+                pick_fav_open(i ? PF_KITS : PF_SOUNDS);
+            } else if (fp_down[i] && fm1_ms - fp_t0[i] >= 600u) {     /* held: the button's own job */
+                fp_down[i] = 0;
+                if (i)
+                    rec_toggle();
+                else if (!ft_owns_press())
+                    transport_req = song.playing ? 2 : 1;
+                ui.force = 1;
+            }
+        }
     }
     if (!is_drum(TSEL))
         pick_syn = song.sel;                            /* (mod) the synth track the favourite sounds go to */

@@ -33,12 +33,13 @@
  * Cost (host, 8 notes asked = 3 voices): see the README and cpu_baseline.txt. */
 #include "phys_dsp.c"
 #include "phys_symp.c"
+#include "phys_piano.c"        /* (mod) the modal piano */
 
-enum { PM_MODAL, PM_STRING, PM_MEMB, PM_SYMP, PM_COUNT };
+enum { PM_MODAL, PM_STRING, PM_MEMB, PM_SYMP, PM_PIANO, PM_COUNT };   /* (mod) PIANO */
 #define PHYS_POLY 3
 /* output: model 1.0 -> this (VOICE_FS scale), then a soft knee; per model (a strike of all the modes in
  * phase peaks high but is short) */
-static const int32_t PHYS_GAIN[PM_COUNT] = {56000, 48000, 135000, 36000};   /* (SLOOP 2.5: x2, x4, x1.5, x3: the
+static const int32_t PHYS_GAIN[PM_COUNT] = {56000, 48000, 135000, 36000, 1 << 20};   /* (SLOOP 2.5: x2, x4, x1.5, x3: the
                                                                                * level of SLOOP's other engines) */
 
 typedef struct {
@@ -47,11 +48,12 @@ typedef struct {
         px_modal_t m;            /* MODAL, MEMB */
         px_string_t s;
         px_symp_t y;
+        px_piano_t pn;           /* (mod) PIANO */
     } u;
 } phys_slot_t;
 
 
-static const char *const N_PHYS_MODEL[] = {"MODAL", "STRNG", "MEMB", "SYMP"};
+static const char *const N_PHYS_MODEL[] = {"MODAL", "STRNG", "MEMB", "SYMP", "PIANO"};
 static const char *const N_PHYS_CHORD[] = {"OCT", "5TH", "4TH", "MAJ", "MIN", "SUS", "7TH", "ROOT", 0};
 /* per model: STRC .. EXC under their own names (phys_desc; range and default as edit[], 0 = edit[]) */
 static const param_desc_t PHYS_D_HARM = {"HARM", F_PCT, 0, 127, 64, 0, 0};
@@ -59,9 +61,16 @@ static const param_desc_t PHYS_D_BEND = {"BEND", F_PCT, 0, 127, 0, 0, 0};
 static const param_desc_t PHYS_D_CHRD = {"CHRD", F_INT, 0, 127, 64, N_PHYS_CHORD, 0};
 static const param_desc_t PHYS_D_SYMP = {"SYMP", F_PCT, 0, 127, 20, 0, 0};
 static const param_desc_t PHYS_D_BUZZ = {"BUZZ", F_PCT, 0, 127, 0, 0, 0};
+static const param_desc_t PHYS_D_STIF = {"STIF", F_PCT, 0, 127, 64, 0, 0};   /* (mod) PIANO's */
+static const param_desc_t PHYS_D_HARD = {"HARD", F_PCT, 0, 127, 80, 0, 0};
+static const param_desc_t PHYS_D_DCAY = {"DCAY", F_PCT, 0, 127, 80, 0, 0};
+static const param_desc_t PHYS_D_VELB = {"VELB", F_PCT, 0, 127, 90, 0, 0};
+static const param_desc_t PHYS_D_UNIS = {"UNIS", F_PCT, 0, 127, 0, 0, 0};
+static const param_desc_t PHYS_D_THMP = {"THMP", F_PCT, 0, 127, 0, 0, 0};
 static const param_desc_t *const PHYS_DESC[PM_COUNT][8] = {
     [PM_MEMB] = {0, &PHYS_D_HARM, 0, 0, 0, 0, &PHYS_D_BEND, 0},
     [PM_SYMP] = {0, &PHYS_D_CHRD, 0, 0, &PHYS_D_SYMP, 0, &PHYS_D_BUZZ, 0},
+    [PM_PIANO] = {0, &PHYS_D_STIF, &PHYS_D_HARD, &PHYS_D_DCAY, 0, &PHYS_D_VELB, &PHYS_D_UNIS, &PHYS_D_THMP},
 };
 
 static const param_desc_t *phys_desc(const track_t *t, uint32_t k)
@@ -82,30 +91,35 @@ static const int8_t PHYS_DETUNE[PX_NSYMP] = {1, -1, 0};   /* 1/16 semitone (6 ce
  * change under a note always did. SYMP plays two voices (phys_poly), the others three. */
 #define PHYS_SLOT_BIG ((sizeof(phys_slot_t) + 7u) & ~7u)
 #define PHYS_SLOT_SMALL ((__builtin_offsetof(phys_slot_t, u) + sizeof(px_string_t) + 7u) & ~7u)
+#define PHYS_SLOT_PIANO ((__builtin_offsetof(phys_slot_t, u) + sizeof(px_piano_t) + 7u) & ~7u)   /* (mod) eight */
 #define PHYS_ARENA (2u * PHYS_SLOT_BIG > 3u * PHYS_SLOT_SMALL ? 2u * PHYS_SLOT_BIG : 3u * PHYS_SLOT_SMALL)
 _Static_assert(sizeof(px_modal_t) <= sizeof(px_string_t), "a small PHYS slot holds MODAL and MEMB too");
-static uint8_t phys_lay[NPART];          /* 1 + the layout the slots are in (0 small, 1 SYMP), 0 = none yet */
+_Static_assert(8u * PHYS_SLOT_PIANO <= PHYS_ARENA, "(mod) PIANO: eight notes in the arena as it was");
+static uint8_t phys_lay[NPART];          /* 1 + the layout the slots are in (0 small, 1 SYMP, 2 PIANO), 0 = none yet */
+static uint32_t phys_layout(uint32_t md) { return md == PM_SYMP ? 1u : md == PM_PIANO ? 2u : 0u; }
+static uint32_t phys_slot_size(uint32_t lay) { return lay == 1u ? PHYS_SLOT_BIG : lay == 2u ? PHYS_SLOT_PIANO : PHYS_SLOT_SMALL; }
 static uint32_t phys_poly(const track_t *t)
 {
-    return (uint32_t)t->p[P_E0] % PM_COUNT == PM_SYMP ? 2u : 3u;
+    uint32_t md = (uint32_t)t->p[P_E0] % PM_COUNT;
+    return md == PM_SYMP ? 2u : md == PM_PIANO ? 8u : 3u;
 }
 static phys_slot_t *phys_slot_of(track_t *t, voice_t *v)
 {
-    uint32_t i, p, big, k, sz;
+    uint32_t i, p, lay, k, sz;
     uint8_t *a;
     if (t < &trk[0] || t >= &trk[NPART])
         return 0;
     p = (uint32_t)(t - trk);
     i = (uint32_t)(v - t->v);
-    big = (uint32_t)t->p[P_E0] % PM_COUNT == PM_SYMP;
+    lay = phys_layout((uint32_t)t->p[P_E0] % PM_COUNT);
     if (i >= phys_poly(t))
         return 0;
     a = (uint8_t *)eng_arena_of(t, ENGI_PHYS);
-    sz = big ? PHYS_SLOT_BIG : PHYS_SLOT_SMALL;
-    if (phys_lay[p] != big + 1u) {                       /* the other layout: every slot starts over */
+    sz = phys_slot_size(lay);
+    if (phys_lay[p] != lay + 1u) {                       /* the other layout: every slot starts over */
         for (k = 0; k < phys_poly(t); k++)
             ((phys_slot_t *)(a + k * sz))->model = 0xFF;
-        phys_lay[p] = (uint8_t)(big + 1u);
+        phys_lay[p] = (uint8_t)(lay + 1u);
     }
     return (phys_slot_t *)(a + i * sz);
 }
@@ -114,7 +128,8 @@ static phys_slot_t *phys_slot_of(track_t *t, voice_t *v)
 static void phys_reset(phys_slot_t *S, uint32_t md, uint32_t seed)
 {
     uint32_t i, *w = (uint32_t *)&S->u;
-    uint32_t n = md == PM_SYMP ? sizeof(px_symp_t) : md == PM_STRING ? sizeof(px_string_t) : sizeof(px_modal_t);
+    uint32_t n = md == PM_SYMP ? sizeof(px_symp_t) : md == PM_STRING ? sizeof(px_string_t) :
+                 md == PM_PIANO ? sizeof(px_piano_t) : sizeof(px_modal_t);
     for (i = 0; i < n / 4u; i++)
         w[i] = 0;
     S->model = (uint8_t)md;
@@ -124,6 +139,9 @@ static void phys_reset(phys_slot_t *S, uint32_t md, uint32_t seed)
     case PM_SYMP:                                        /* (the main string is the union's px_string_t) */
         S->u.s.rng = seed;
         S->u.s.src = 1u << 30;
+        break;
+    case PM_PIANO:
+        px_piano_reset(&S->u.pn, seed);
         break;
     default:
         S->u.m.rng = seed;
@@ -144,10 +162,23 @@ static void phys_note_on(track_t *t, voice_t *v)
     case PM_MEMB:
         S->u.m.trig = 1;                                 /* a retrigger strikes the ringing body again */
         break;
+    case PM_PIANO:
+        S->u.pn.trig = 1;                                /* (a repeated note: struck again over what rings) */
+        break;
     default:                                             /* STRNG, SYMP */
         S->u.s.trig = 1;
         break;
     }
+}
+
+/* (mod) UNISON: PIANO strikes its next note r of a turn sooner (phys_piano.c), the others as before (ph[0]) */
+static void phys_spread(track_t *t, voice_t *v, uint32_t r)
+{
+    phys_slot_t *S = (uint32_t)t->p[P_E0] % PM_COUNT == PM_PIANO ? phys_slot_of(t, v) : 0;
+    if (S && S->model == PM_PIANO)
+        S->u.pn.sph = r | 1u;
+    else
+        v->ph[0] += r;
 }
 
 /* SYMP: the sympathetic strings' pitches (cycles Q32) by CHRD: a chord above the note, or ROOT */
@@ -197,6 +228,15 @@ static void phys_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
         px_string_block(&B, &S->u.s, f0, strc, brit, damp, acc, bow, pos * 516);   /* 0..1/2 period */
         px_string_excite(&B, &S->u.s, ax, n);
         px_string_run(&B, &S->u.s, ax, y, n);
+        break;
+    }
+    case PM_PIANO: {                                     /* (mod) the voices share PN_BUDGET resonators */
+        uint32_t k, na = 0;
+        for (k = 0; k < NVOICE; k++)
+            na += t->v[k].active != 0;
+        px_piano_run(&S->u.pn, p, v->note, v->vel, m->pitch16, f0, PN_BUDGET / (na ? na : 1u), y, n);
+        for (i = 0; i < n; i++)
+            ax[i] = 0;
         break;
     }
     default: {                                           /* SYMP */
@@ -258,6 +298,12 @@ static const preset_t PHYS_PRESETS[] = {
     {"TABLA", {PM_MEMB, 120, 70, 70, 50, 110, 20, 30}, {0, 100, 127, 50}, 0, 0, FX(0, 0, 10, 25)},
     {"CONGA", {PM_MEMB, 90, 60, 50, 40, 100, 8, 40}, {0, 100, 127, 40}, 0, 0, FX(0, 0, 10, 25)},
     {"TIMPANI", {PM_MEMB, 10, 50, 100, 20, 110, 6, 10}, {0, 100, 127, 90}, 0, 0, FX(0, 0, 0, 50), XP(P_TRANS + 1, -12)},
+    /* (mod) PIANO: {MODEL, STIF, HARD, DCAY, POS, VELB, UNIS, THMP}: a modal piano, no samples (phys_piano.c) */
+    {"HIFI GRAND", {PM_PIANO, 64, 78, 92, 60, 90, 46, 40}, {0, 100, 127, 46}, 0, 0, FX(0, 0, 0, 26)},
+    {"SOFT GRAND", {PM_PIANO, 60, 52, 100, 64, 80, 40, 26}, {0, 100, 127, 52}, 0, 0, FX(0, 0, 0, 34)},
+    {"BRIGHT GRND", {PM_PIANO, 70, 104, 86, 56, 100, 50, 50}, {0, 100, 127, 42}, 0, 0, FX(0, 0, 0, 22)},
+    {"UPRIGHT", {PM_PIANO, 84, 70, 62, 72, 86, 96, 72}, {0, 100, 127, 36}, 0, 0, FX(0, 0, 0, 18)},
+    {"FELT GRAND", {PM_PIANO, 56, 18, 112, 66, 40, 36, 30}, {0, 100, 127, 70}, 0, 0, FX(0, 0, 0, 44)},
 };
 
 static const engine_t ENG_PHYS = {

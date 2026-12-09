@@ -449,9 +449,13 @@ static const preset_t GRAIN_PRESETS[] = {
     {"HORN CLOUD", {3, 30, 100, 90, 0, 30, 15, 90}, {70, 100, 120, 95}, 0, 0, FX(0, 40, 20, 70)},
     /* (mod) the DREAM page: a hazy strings cloud with a slow tape wobble, a dusty flute choir */
     {"GHOST PAD", {4, 35, 110, 88, 0, 35, 18, 70}, {80, 100, 120, 100}, 0, 0, FX(0, 40, 20, 75),
-     XP(P_LD_PIT + 1, 1, P_LRATE + 1, 16)},
+     XP(P_LD_PIT + 1, 1, P_LRATE + 1, 16, X_MWF, 1)},
     {"OLD FILM", {5, 40, 104, 80, -12, 25, 20, 60}, {60, 100, 120, 95}, 0, 0, FX(0, 30, 20, 70),
-     XP(P_LD_PIT + 1, 1, P_LRATE + 1, 22, P_ITYPE + 1, 5, P_IA + 1, 96, P_IB + 1, 96)},
+     XP(P_LD_PIT + 1, 1, P_LRATE + 1, 22, P_ITYPE + 1, 5, P_IA + 1, 96, P_IB + 1, 96, X_MWF, 1)},
+    {"FOG BANK", {4, 50, 100, 96, 0, 40, 30, 70}, {90, 100, 124, 110}, 0, 0, FX(0, 40, 20, 80),
+     XP(P_LD_PIT + 1, 1, P_LRATE + 1, 12, X_MWF, 1)},
+    {"MEMORY", {5, 30, 110, 70, 12, 30, 14, 60}, {60, 100, 120, 95}, 0, 0, FX(0, 30, 24, 70),
+     XP(P_LD_PIT + 1, 2, P_LRATE + 1, 18, P_ITYPE + 1, 5, P_IA + 1, 98, P_IB + 1, 98, X_MWF, 1)},
 };
 
 static const engine_t ENG_GRAIN = {

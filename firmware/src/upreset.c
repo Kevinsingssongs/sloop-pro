@@ -281,6 +281,7 @@ UI_SMALL static int up_store(uint32_t k, const char *name)
     }
     for (i = 0; i < P_COUNT; i++)
         r.p[i] = TSEL->p[i];
+    r.p[UP_PMAX - 1u] = (int16_t)((mw_filt >> trk_index(TSEL)) & 1u);   /* (mod) the mod wheel's job, past P_COUNT */
     up_pat_from(&r, TSEL->step);
     return up_put(k, &r);
 }
@@ -319,6 +320,8 @@ UI_SMALL static int up_load_to(track_t *t, uint32_t k)       /* user preset k in
     fm1_irq_on();
     fm6_track_loaded(t);                                /* FM6: a user preset holds the PTCH and the macros */
     t->user = (uint8_t)(k + 1u);
+    if (mw_set(trk_index(t), r->p[UP_PMAX - 1u] == 1))   /* (mod) the mod wheel (records from before: 0, vibrato) */
+        settings_later = 1;
     if (t == TSEL)
         sync_reload = 1;
     ui.force = 1;

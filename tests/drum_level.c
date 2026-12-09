@@ -16,12 +16,12 @@ int main(int argc, char **argv)
         return 1;
     host_tracks_init();
     song.g[G_DRLVL] = 100;
-    for (kit = DRUM_SAMPLED; kit < DRUM_USR; kit++)
-        for (ln = 0; ln < 16u; ln++) {
+    for (kit = 0; kit < DS_NKITS; kit++)            /* (mod) every synthesised kit, the added ones too (as such: */
+        for (ln = 0; ln < 16u; ln++) {               /* not through XKITS' lane notes and ghost) */
             memset(&drums, 0, sizeof drums);
             drums.set = -2;
-            TDRUM->p[P_E0] = (int16_t)kit;
-            drum_on(LANE_GM[ln], 110);
+            TDRUM->p[P_E0] = (int16_t)(DRUM_SAMPLED + kit % DS_NBASE);
+            drum_synth_on(LANE_GM[ln], 110, DRUM_SAMPLED + kit % DS_NBASE, DS_KITS[kit].s, DS_KITS[kit].crush, 1);
             for (b = 0; b < FS * 2u / CTL; b++) {
                 int32_t l[CTL] = {0}, r[CTL] = {0}, rv[CTL] = {0};
                 drums_render(l, r, rv, rv, CTL);
@@ -32,6 +32,6 @@ int main(int argc, char **argv)
             }
         }
     fclose(f);
-    printf("%u kits x 16 sounds -> %s\n", DRUM_USR - DRUM_SAMPLED, argv[1]);
+    printf("%u kits x 16 sounds -> %s\n", DS_NKITS, argv[1]);
     return 0;
 }

@@ -665,6 +665,8 @@ UI_SMALL static void apply_preset_to(track_t *t, uint32_t pi)
                 t->p[P_AMODE + i] = (int16_t)(pr->arp[i] ? pr->arp[i] - 1 : TP[P_AMODE + i].def);
         }
         preset_extras(t->p, pr);                     /* glide, pitch / LFO modulation, voice mode */
+        if (mw_set(trk_index(t), preset_mwf(pr)))   /* (mod) the mod wheel: vibrato or the filter */
+            settings_later = 1;
     }
     fm6_track_loaded(t);                             /* FM6: the preset's patch (its PTCH) */
 }
@@ -724,6 +726,8 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_KEYS, 1, "AFRO KEYS"}, {BK_KEYS, 4, "GRAND PNO"}, {BK_KEYS, 4, "DUSTY PNO"}, {BK_KEYS, 4, "LOFI KEYS"},
     {BK_KEYS, 2, "SOFT KEYS"}, {BK_KEYS, 1, "CLAV"}, {BK_KEYS, ENGI_FM6, "TINE EP"}, {BK_KEYS, 1, "FM GRAND"},
     {BK_KEYS, 4, "FELT PIANO"}, {BK_KEYS, 1, "PHASE WURLI"}, {BK_KEYS, 1, "WURLI 70S"},   /* (mod) */
+    {BK_KEYS, ENGI_PHYS, "HIFI GRAND"}, {BK_KEYS, ENGI_PHYS, "SOFT GRAND"}, {BK_KEYS, ENGI_PHYS, "BRIGHT GRND"},
+    {BK_KEYS, ENGI_PHYS, "UPRIGHT"}, {BK_KEYS, ENGI_PHYS, "FELT GRAND"},   /* (mod) the modal piano */
     {BK_ORGAN, 7, "SOUL ORGAN"}, {BK_ORGAN, 7, "GOSPEL"}, {BK_ORGAN, 7, "JAZZ ORGAN"},
     {BK_ORGAN, 7, "DIRTY B3"}, {BK_ORGAN, 7, "HOUSE ORGN"}, {BK_ORGAN, ENGI_FM6, "DRAWBARS"},
     {BK_ORGAN, 6, "ACCORDION"}, {BK_ORGAN, 7, "ROCK ORGAN"}, {BK_ORGAN, 7, "CHAPEL"},
@@ -765,12 +769,21 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_JUNO, 6, "JUNO SUB"}, {BK_JUNO, 6, "JUNO LEAD"}, {BK_JUNO, 6, "JUNO PLUCK"}, {BK_JUNO, 6, "JUNO KEYS"},
     {BK_JUNO, 6, "JUNO ORGAN"}, {BK_JUNO, 6, "JUNO PWM"}, {BK_JUNO, 6, "JUNO HOUSE"}, {BK_JUNO, 6, "JUNO BELL"},
     {BK_JUNO, 6, "JUNO SWEEP"}, {BK_JUNO, 6, "JUNO CHOIR"}, {BK_JUNO, 6, "JUNO ARP"}, {BK_JUNO, 6, "JUNO EP"},
+    {BK_JUNO, 6, "SOFT BRASS"}, {BK_JUNO, 6, "JUNO HORNS"}, {BK_JUNO, 6, "WARM BRASS"}, {BK_JUNO, 6, "MUTED BRASS"},
+    {BK_JUNO, 6, "JUNO MELLOW"}, {BK_JUNO, 6, "VELVET PAD"}, {BK_JUNO, 6, "SOFT STRNGS"}, {BK_JUNO, 6, "SUNSET STR"},
+    {BK_JUNO, 6, "NIGHT PAD"}, {BK_JUNO, 6, "CLOUD PAD"}, {BK_JUNO, 6, "FLUTE PAD"}, {BK_JUNO, 6, "HAZY KEYS"},
+    {BK_JUNO, 6, "DREAMY EP"}, {BK_JUNO, 6, "SOFT PLUCK"}, {BK_JUNO, 6, "WARM LEAD"}, {BK_JUNO, 6, "WARM BASS"},
     /* (mod) DREAM: psych rock, sunny downtempo, hazy tape; one page of 16 */
     {BK_DREAM, 0, "PSYCH BASS"}, {BK_DREAM, 0, "PHASE SYN"}, {BK_DREAM, 0, "PSYCH LEAD"}, {BK_DREAM, 0, "FLANGE PAD"},
     {BK_DREAM, 2, "FUZZ KEYS"}, {BK_DREAM, 0, "SUN PLUCK"}, {BK_DREAM, 0, "DUSK PAD"}, {BK_DREAM, 2, "HAZE LEAD"},
     {BK_DREAM, 0, "WARM ARP"}, {BK_DREAM, 2, "SUN BASS"}, {BK_DREAM, 0, "TAPE PAD"}, {BK_DREAM, 2, "WOW KEYS"},
     {BK_DREAM, 2, "TAPE BELL"}, {BK_DREAM, 2, "FILM LEAD"}, {BK_DREAM, ENGI_GRAIN, "GHOST PAD"},
     {BK_DREAM, ENGI_GRAIN, "OLD FILM"},
+    {BK_DREAM, 0, "TYCHO PAD"}, {BK_DREAM, 0, "TYCHO LEAD"}, {BK_DREAM, 0, "COAST ARP"}, {BK_DREAM, 0, "LUCID BASS"},
+    {BK_DREAM, 0, "CURRENTS"}, {BK_DREAM, 0, "BOC DRIFT"}, {BK_DREAM, 0, "CAMPFIRE"}, {BK_DREAM, 0, "SLOW SUN"},
+    {BK_DREAM, 2, "LONELY KEY"}, {BK_DREAM, 2, "ORANGE SKY"}, {BK_DREAM, 2, "VHS CHOIR"}, {BK_DREAM, 2, "DUNE LEAD"},
+    {BK_DREAM, ENGI_GRAIN, "FOG BANK"}, {BK_DREAM, ENGI_GRAIN, "MEMORY"}, {BK_DREAM, 0, "AFTERGLOW"},
+    {BK_DREAM, 0, "WAVE BASS"},
 #if FELUCCA_SLICE
     {BK_FX, ENGI_SLICE, "BREAK 16"}, {BK_FX, ENGI_SLICE, "CHOP 8"}, {BK_FX, ENGI_SLICE, "REVERSE"},
     {BK_FX, ENGI_SLICE, "USR SLICE"},

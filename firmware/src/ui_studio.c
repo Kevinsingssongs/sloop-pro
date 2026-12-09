@@ -380,7 +380,7 @@ UI_SMALL static void drum_screen_draw(void)
     {
         char st[16], nm[9];
         const char *style = DRUM_KIT_STYLES[kit];
-        if (kit >= DRUM_SYN) {                          /* SYN1..4: the name you gave it (editor DRUM SYNTH) */
+        if (kit >= DRUM_SYN && kit < DRUM_XK) {                          /* SYN1..4: the name you gave it (editor DRUM SYNTH) */
             memcpy(nm, dsu_kit(kit - DRUM_SYN)->name, 8);
             nm[8] = 0;
             if (nm[0])
@@ -464,7 +464,8 @@ UI_SMALL static void drum_screen_draw(void)
             for (i = 0; i < 16u; i++) {
                 uint32_t hw = i, c = SMK_WHITE_OF_PAD(hw), ln = kl_lane(kit, c), ci = kl_col(kit, c);
                 int32_t x = 1 + (int32_t)(hw % 8u) * 30, y = 6 + (int32_t)(hw / 8u) * 46;
-                const uint8_t *rgb = KL_RGB[ci];
+                const uint8_t *rgb = kl_rgb(kit, c);
+                (void)ci;
                 uint16_t fill = pad_lit[ln] ? C_WHITE : RGB(rgb[0], rgb[1], rgb[2]);
                 char l1[4], l2[4];
                 cv_rect(x, y, 28, 42, fill);

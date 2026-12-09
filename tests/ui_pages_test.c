@@ -1020,6 +1020,22 @@ int main(int argc, char **argv)
                 check(ok2, "ARP (2.7.1): the next sound replaces the arp 8BIT ARP brought; an arp you turned on or changed goes on");
             }
         }
+        {   /* (mod) the mod wheel: a JUNO sound asks for the filter, another sound gives it back to the vibrato */
+            track_t *t = &trk[0];
+            uint32_t k, ij = 0xFFu, e0 = t->engine, er = t->eng_req;
+            t->eng_req = t->engine = 6;
+            for (k = 0; k < ENGINES[6]->npresets; k++)
+                if (str_eq(ENGINES[6]->presets[k].name, "SOFT BRASS"))
+                    ij = k;
+            mw_filt = 0;
+            apply_preset_to(t, ij);
+            check(ij != 0xFFu && (mw_filt & 1u), "mod wheel (mod): SOFT BRASS puts it on the filter");
+            apply_preset_to(t, 0);
+            check(!(mw_filt & 1u) && kitlay.rsv[0] == mw_filt, "mod wheel (mod): FAT BASS back to the vibrato, kept in the settings");
+            t->eng_req = er, t->engine = e0;
+            apply_preset_to(t, 0);
+            frame();
+        }
         {   /* 2.7: REMOTE: the buttons held over MIDI become the panel's (the debounce reads them as closed) */
             uint32_t pb = 1u << panel.btn[B_PLAY], hb = 1u << panel.btn[B_HOME], keep = fm1_in.buttons;
             int ok = 1;
@@ -1419,6 +1435,33 @@ int main(int argc, char **argv)
                 kitlay.map[kit][0] = 0x31;            /* (pads 1 and 3 on one sound: not a layout) */
                 check(!kl_valid(&kitlay), "pads: a damaged layout is refused (kitlay_boot: as the kit)");
                 memset(&kitlay, 0, sizeof kitlay); kitlay_dirty = 0;
+                check(kl_rgb(kit, kl_pad_of(kit, 0)) == KL_RGB[1] && kl_rgb(kit, kl_pad_of(kit, 4)) == KL_RGB[7] &&
+                      kl_rgb(kit, kl_pad_of(kit, 11)) == KL_RGB[9] && kl_rgb(DRUM_XK, kl_pad_of(DRUM_XK, 9)) == KL_RGB[5],
+                      "pads: by kind in every kit (mod): kicks red, hats cyan, cymbals purple, toms green");
+                kl_set_col(kit, kl_pad_of(kit, 0), 10);
+                check(kl_rgb(kit, kl_pad_of(kit, 0)) == KL_RGB[10], "pads: a colour picked wins over the kind's");
+                memset(&kitlay, 0, sizeof kitlay); kitlay_dirty = 0;
+                {   /* (mod) the added kits: FOLK's tambourine on SHAKER, SNARE 2 a ghost of the snare; BRUSHES synthesised */
+                    int16_t k0 = TDRUM->p[P_E0];
+                    uint32_t vi, okf = 0, okg = 0;
+                    TDRUM->p[P_E0] = (int16_t)DRUM_XK;
+                    memset(drums.v, 0, sizeof drums.v);
+                    drum_on(LANE_NOTE[13], 100);
+                    drum_on(LANE_NOTE[8], 120);
+                    for (vi = 0; vi < NDRUM; vi++) {
+                        okf |= drums.v[vi].active && drums.v[vi].note == 54u;
+                        okg |= drums.v[vi].active && drums.v[vi].note == 38u && drums.v[vi].vel == 41u;
+                    }
+                    check(okf && okg && !strcmp(DRUM_KIT_NAMES[DRUM_XK], "FOLK"), "kits (mod): FOLK's tambourine, its ghost snare");
+                    memset(drums.v, 0, sizeof drums.v);
+                    TDRUM->p[P_E0] = (int16_t)(DRUM_XK + 2u);
+                    drum_on(LANE_NOTE[2], 100);
+                    for (vi = 0, okf = 0; vi < NDRUM; vi++)
+                        okf |= drums.v[vi].active && drums.synth[vi];
+                    check(okf && !strcmp(DRUM_KIT_NAMES[DRUM_XK + 2u], "BRUSHES"), "kits (mod): BRUSHES plays, synthesised");
+                    memset(drums.v, 0, sizeof drums.v);
+                    TDRUM->p[P_E0] = k0;
+                }
                 encs[panel.enc[EN_SELECT]] = -1; frame();
             }
             encs[panel.enc[EN_SELECT]] = -1; frame();

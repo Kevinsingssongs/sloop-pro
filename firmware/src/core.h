@@ -154,6 +154,7 @@ typedef struct {
 #define FX(d, c, dl, r) .fx = {(d) + 1, (c) + 1, (dl) + 1, (r) + 1}
 #define ARP(m, rt, o, g) .arp = {(m) + 1, (rt) + 1, (o) + 1, (g) + 1}
 #define PAT(n) .pat = (n)
+#define X_MWF 127                /* (mod) preset_t x: (X_MWF, 1) = the mod wheel opens the filter (drums.c mw_filt) */
 #define XP(...) .x = {__VA_ARGS__}  /* XP(P_GLIDE + 1, 30, P_ED_PIT + 1, 8): parameter id + 1, value */
 
 struct track;

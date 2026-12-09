@@ -13,16 +13,41 @@
  * a user sample slot as a kit (the web editor's DRUM KIT: a sound per lane, zone lo..hi = the lane's note),
  * and USR3+4: one kit over the slots USR3 and USR4 (a lane's sound in either) */
 #define DRUM_SAMPLED 5u
-#define DRUM_USR (DRUM_SAMPLED + DS_NKITS)
+#define DRUM_USR (DRUM_SAMPLED + DS_NBASE)      /* (mod: the synthesised kits before; the ones after are XKITS) */
 #define DRUM_PAIR (DRUM_USR + SMP_USER_SLOTS)   /* USR3+4: one kit in two slots (the editor splits it), ~15 s */
 #define DRUM_SYN (DRUM_PAIR + 1u)                /* SLOOP 2.5: SYN1..SYN4, your synthesised kits (drum_synth.c dsu) */
-#define DRUM_KITS (DRUM_SYN + DSU_N)
+#define DRUM_XK (DRUM_SYN + DSU_N)                /* (mod) the kits added after SYN4 (old kits keep their numbers) */
+/* (mod) an added kit: the GM sample kit treated (ds 0xFF) or a synthesised kit (DS_KITS[ds]); the sample kit's tuning
+ * (the kicks, the rest, semitones), its low-pass (a one-pole, >> lp) and bit depth (the low bits dropped); a lane may
+ * play another GM note (map, 0 = its own), and the GHOST lane plays at a third of the velocity (ghost notes) */
+typedef struct {
+    uint8_t ds;
+    int8_t ktune, tune;
+    uint8_t lp, bits, ghost;
+    uint8_t map[16];
+} xkit_t;
+#define DRUM_NX 4u
+static const xkit_t XKITS[DRUM_NX] = {
+    /* FOLK: the acoustic kit tuned down and warmer, a tambourine on SHAKER, SNARE 2 the snare as a ghost note */
+    {0xFF, -2, -1, 1, 0, 8, {[8] = 38, [13] = 54}},
+    /* LOFI KIT: the acoustic kit low, dark and 7-bit, SNARE 2 a ghost snare */
+    {0xFF, -3, -2, 1, 9, 8, {[8] = 38, [13] = 82}},
+    /* BRUSHES: synthesised (gen_drumkits.py): slap, swish (SNARE 2), tap (CLAP), felt kick */
+    {DS_NBASE, 0, 0, 0, 0, 0xFF, {0}},
+    /* LOFI HOP: synthesised, SNARE 2 the snare as a ghost note */
+    {DS_NBASE + 1u, 0, 0, 0, 0, 8, {[8] = 38}},
+};
+_Static_assert(DS_NKITS == DS_NBASE + 2u, "(mod) the two synthesised XKITS");
+#define DRUM_KITS (DRUM_XK + DRUM_NX)
 static const char *const DRUM_KIT_NAMES[] = {"ACOUSTIC", "DEEP", "TIGHT", "BRIGHT", "DUST", DS_KIT_NAME_LIST,
                                              "USR1", "USR2", "USR3", "USR4", "USR3+4",
-                                             "SYN1", "SYN2", "SYN3", "SYN4"};
+                                             "SYN1", "SYN2", "SYN3", "SYN4",
+                                             "FOLK", "LOFI KIT", "BRUSHES", "LOFI HOP"};
 static const char *const DRUM_KIT_STYLES[] = {"STUDIO", "SOFT", "PUNCHY", "BRIGHT", "DUSTY", DS_KIT_STYLE_LIST,
                                               "YOUR KIT", "YOUR KIT", "YOUR KIT", "YOUR KIT", "BIG KIT",
-                                              "YOUR SYNTH", "YOUR SYNTH", "YOUR SYNTH", "YOUR SYNTH"};
+                                              "YOUR SYNTH", "YOUR SYNTH", "YOUR SYNTH", "YOUR SYNTH",
+                                              "FOLK", "LOFI HIPHOP", "BRUSH JAZZ", "LOFI HIPHOP"};
+static const xkit_t *xkit_of(uint32_t kit) { return kit >= DRUM_XK && kit < DRUM_KITS ? &XKITS[kit - DRUM_XK] : 0; }
 _Static_assert(sizeof(DRUM_KIT_NAMES) / sizeof(DRUM_KIT_NAMES[0]) == DRUM_KITS, "a name per kit");
 static uint32_t drum_kit(void) { return (uint32_t)clamp(TDRUM->p[P_E0], 0, DRUM_KITS - 1); }
 /* (mod) each kit's pad layout: every pad's colour and the sound it plays (pads only; the keys and the steps keep the
@@ -43,23 +68,48 @@ typedef struct {
     uint8_t fcol[16], kcol[16];                /* a nibble a favourite: KL_RGB index, 0 its kind's own */
     uint32_t crc;
 } kitlay_t;
+typedef struct {                               /* LAY2, before the added kits (read once, kitlay_boot) */
+    uint32_t magic;
+    uint8_t col[DRUM_XK][8], map[DRUM_XK][8];
+    int8_t rvpan[NTRK];
+    int8_t dlypan, chopan;
+    uint8_t rsv[2];
+    uint16_t fav[32];
+    uint8_t kfav[32];
+    uint8_t fcol[16], kcol[16];
+    uint32_t crc;
+} kitlay_v2_t;
 typedef struct {                               /* LAY1, as the first build wrote it (read once, kitlay_boot) */
     uint32_t magic;
-    uint8_t col[DRUM_KITS][8], map[DRUM_KITS][8];
+    uint8_t col[DRUM_XK][8], map[DRUM_XK][8];
     int8_t rvpan[NTRK];
     int8_t dlypan, chopan;
     uint8_t rsv[2];
     uint32_t crc;
 } kitlay_v1_t;
 #define KITLAY_MAGIC_V1 0x3159414Cu             /* "LAY1" */
-#define KITLAY_MAGIC 0x3259414Cu                /* "LAY2" */
+#define KITLAY_MAGIC_V2 0x3259414Cu             /* "LAY2" */
+#define KITLAY_MAGIC 0x3359414Cu                /* "LAY3": (mod) the added kits */
 static kitlay_t kitlay;
 static uint8_t kitlay_dirty;                   /* changed since written */
-static volatile uint8_t kl_hit;                /* the last pad hit in DRUM KIT, + 1 (seq.c; 0: none since the UI read it) */
+static volatile uint8_t kl_hit;
+/* (mod) the mod wheel on a track: 0 vibrato (as before), 1 the filter (voice.c); a bit a track, set by a sound that asks
+ * for it (preset_t x: X_MWF; a user preset: up_rec_t p[UP_PMAX - 1]) and on the LFO 2 page, kept in kitlay.rsv[0] */
+static uint8_t mw_filt;
+static int mw_set(uint32_t ti, int on)            /* 1: changed (to be saved) */
+{
+    uint8_t m = (uint8_t)(on ? mw_filt | 1u << (ti & 7u) : mw_filt & ~(1u << (ti & 7u)));
+    if (m == mw_filt)
+        return 0;
+    mw_filt = m;
+    kitlay.rsv[0] = m;
+    kitlay_dirty = 1;
+    return 1;
+}                /* the last pad hit in DRUM KIT, + 1 (seq.c; 0: none since the UI read it) */
 static const uint8_t KL_RGB[KL_NCOL][3] = {    /* the pads' colours: the kit's orange (the drum track's), then 11 */
     {255, 98, 26}, {255, 20, 20}, {255, 150, 0}, {255, 230, 0}, {150, 255, 0}, {0, 220, 60},
     {0, 220, 180}, {0, 190, 255}, {30, 60, 255}, {150, 40, 255}, {255, 40, 160}, {200, 200, 200}};
-static const char *const KL_COLN[KL_NCOL] = {"kit", "red", "orange", "yellow", "lime", "green",
+static const char *const KL_COLN[KL_NCOL] = {"auto", "red", "orange", "yellow", "lime", "green",
                                              "teal", "cyan", "blue", "purple", "pink", "white"};
 static uint32_t kl_nib(const uint8_t *a, uint32_t c) { return (uint32_t)(a[(c >> 1) & 7u] >> ((c & 1u) * 4u)) & 15u; }
 static void kl_setnib(uint8_t *a, uint32_t c, uint32_t v)
@@ -165,6 +215,14 @@ static const uint8_t LANE_NOTE[DRUM_LANES] = {36, 35, 38, 39, 42, 46, 44, 37, 40
 static const char *const LANE_NAME[DRUM_LANES] = {
     "KICK", "KICK 2", "SNARE", "CLAP", "HAT", "OPEN HAT", "PEDAL", "RIM",
     "SNARE 2", "LOW TOM", "HI TOM", "CRASH", "RIDE", "SHAKER", "CONGA", "COWBELL"};
+/* (mod) a pad's colour by its sound's kind, in every kit (a colour picked on the PADS page wins): kicks red, snares and
+ * the rim yellow, the clap orange, the hi-hats cyan, the toms green, the cymbals purple, the percussion pink */
+static const uint8_t LANE_COL[DRUM_LANES] = {1, 1, 3, 2, 7, 7, 7, 3, 3, 5, 5, 9, 9, 10, 10, 10};
+static const uint8_t *kl_rgb(uint32_t kit, uint32_t pad)
+{
+    uint32_t c = kl_col(kit, pad);
+    return KL_RGB[c ? c : LANE_COL[kl_lane(kit, pad) & 15u]];
+}
 static const char *const LANE_SHORT[DRUM_LANES] = {           /* 5 characters: tiles, dials */
     "kick", "kick2", "snare", "clap", "hat", "open", "pedal", "rim",
     "snr 2", "tom l", "tom h", "crash", "ride", "shake", "conga", "bell"};
@@ -388,12 +446,24 @@ static void drum_on(uint32_t note, uint32_t vel)
         drums.hits |= (uint16_t)(1u << lane_of_note(note));
     if (note == 35u || note == 36u)
         drums.kick = 1;                             /* (DUCK) */
-    if (kit >= DRUM_SYN) {                          /* SYN1..SYN4: your synthesised kit */
+    if (kit >= DRUM_XK) {                           /* (mod) an added kit: its lanes' notes, the ghost lane */
+        const xkit_t *x = xkit_of(kit);
+        if (x && !DRUM_CLICK(note)) {
+            uint32_t ln = lane_of_note(note);
+            if (ln == x->ghost)
+                vel = vel / 3u + 1u;
+            if (x->map[ln])
+                note = x->map[ln];
+        }
+        if (x && x->ds != 0xFFu) {
+            drum_synth_on(note, vel, kit, DS_KITS[x->ds % DS_NKITS].s, DS_KITS[x->ds % DS_NKITS].crush, 1);
+            return;
+        }                                           /* (else the GM sample kit, below) */
+    } else if (kit >= DRUM_SYN) {                   /* SYN1..SYN4: your synthesised kit */
         const dsu_kit_t *u = dsu_kit(kit - DRUM_SYN);
         drum_synth_on(note, vel, kit, u->s, u->crush, 1);
         return;
-    }
-    if (kit >= DRUM_USR) {                          /* a user kit: the lane's sound, as its note (the hat choke) */
+    } else if (kit >= DRUM_USR) {                          /* a user kit: the lane's sound, as its note (the hat choke) */
         if (note == 76u || note == 77u)
             return;                                 /* (the click's wood block: not a lane) */
         note = LANE_NOTE[lane_of_note(note)];
@@ -448,6 +518,8 @@ static void drum_on(uint32_t note, uint32_t vel)
         uint32_t vi = (uint32_t)(v - drums.v);
         uint32_t ln = lane_of_note(v->note), tw = !DRUM_CLICK(v->note);
         int32_t shift = kit == 1u ? (note <= 36u ? -5 : -2) : kit == 3u ? 2 : kit == 4u ? -1 : 0;
+        if (xkit_of(kit))                           /* (mod) an added kit's tuning */
+            shift = note <= 36u ? xkit_of(kit)->ktune : xkit_of(kit)->tune;
         drums.kit[vi] = (uint8_t)kit;
         drums.synth[vi] = 0;
         drums.filter[vi] = 0;
@@ -525,6 +597,8 @@ static inline void drums_mix(int32_t *ml, int32_t *mr, int32_t *rev, int32_t *dl
         if (!v->active)
             continue;
         drum_pan_gains(v, gl, gr, &vl, &vr);        /* (mod) the sound's own pan */
+        const xkit_t *xk = xkit_of(drums.kit[k]);   /* (mod) an added kit's low-pass and bits */
+        uint32_t xlp = xk ? xk->lp : 0u, xbits = xk ? xk->bits : 0u;
         g = mulq15(lvl, v->vel * 258);
         g += g * 3 >> 2;                           /* x1.75 (+5 dB): as loud as the synthesised kits */
         for (i = 0; i < n; i++) {
@@ -551,6 +625,13 @@ static inline void drums_mix(int32_t *ml, int32_t *mr, int32_t *rev, int32_t *dl
                 s = mulq15(s, drums.env[k]);
                 drums.env[k] -= (drums.env[k] >> 11) + 1;
                 if (drums.env[k] <= 0) v->active = 0;
+            } else if (xlp | xbits) {
+                if (xlp) {
+                    drums.filter[k] += (s - drums.filter[k]) >> xlp;
+                    s = drums.filter[k];
+                }
+                if (xbits)
+                    s = (s >> xbits) * (1 << xbits);
             }
             if (drums.dk[k]) {                      /* (2.7) a shorter DECAY: the sample fades out */
                 s = mulq15(s, drums.denv[k]);
