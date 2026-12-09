@@ -717,8 +717,8 @@ UI_SMALL static void select_engine(uint32_t e)
 enum { BK_KEYS, BK_SYNTH, BK_BASS, BK_RHYTHM };
 static const char *const BANK_KIND[] = {"KEYS", "SYNTH", "BASS", "RHYTM"};
 static const struct { uint8_t kind, e; const char *name; } BANK[] = {
-    {BK_KEYS, ENGI_PHYS, "HIFI GRAND"}, {BK_KEYS, ENGI_PHYS, "SOFT GRAND"}, {BK_KEYS, ENGI_PHYS, "FELT GRAND"},
-    {BK_KEYS, ENGI_PHYS, "UPRIGHT"}, {BK_KEYS, ENGI_PHYS, "BRIGHT GRND"}, {BK_KEYS, 1, "PHASE WURLI"},
+    {BK_KEYS, 4, "GRAND PNO"}, {BK_KEYS, 4, "WARM PNO"}, {BK_KEYS, 4, "FELT PIANO"},
+    {BK_KEYS, 4, "DUSTY PNO"}, {BK_KEYS, 4, "LOFI KEYS"}, {BK_KEYS, 1, "PHASE WURLI"},
     {BK_KEYS, 1, "WURLI 70S"}, {BK_KEYS, 1, "FKJ WURLI"}, {BK_KEYS, 1, "CLAV FUNK"},
     {BK_KEYS, ENGI_FM6, "RHODES"}, {BK_KEYS, ENGI_FM6, "SUITCASE"}, {BK_KEYS, ENGI_FM6, "DYNO EP"},
     {BK_KEYS, ENGI_FM6, "NEO RHODES"}, {BK_KEYS, ENGI_FM6, "WOOD MALLET"}, {BK_KEYS, ENGI_FM6, "GLASS KEYS"},
@@ -749,7 +749,7 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_BASS, 2, "SUN BASS"}, {BK_BASS, 2, "CZ BASS"}, {BK_BASS, 2, "CZ PLUCK B"},
     {BK_BASS, 4, "UPRIGHT BS"}, {BK_BASS, 4, "DARK UPRGHT"}, {BK_BASS, 4, "TAPE UPRGHT"},
     {BK_BASS, ENGI_PHYS, "STRING BASS"}, {BK_BASS, ENGI_PHYS, "NYLON BASS"}, {BK_BASS, 3, "CHIP BASS"},
-    {BK_BASS, 7, "ORGAN BASS"}, {BK_BASS, 5, "VOWEL BASS"},
+    {BK_BASS, 7, "ORGAN BASS"}, {BK_BASS, 5, "WOW BASS"},
     {BK_RHYTHM, 0, "PULSING PAD"}, {BK_RHYTHM, 0, "TRANCE GATE"}, {BK_RHYTHM, 0, "FILTER STEP"},
     {BK_RHYTHM, 0, "WOBBLE 8TH"}, {BK_RHYTHM, 0, "SWELL PUMP"}, {BK_RHYTHM, 0, "ECHO PLUCK"},
     {BK_RHYTHM, 0, "DOTTED KEYS"}, {BK_RHYTHM, 0, "TREMOLO 16"}, {BK_RHYTHM, 0, "STUTTER PAD"},

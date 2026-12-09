@@ -213,7 +213,7 @@ static void formant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
 static const preset_t FORMANT_PRESETS[] = {
     /* (mod) Kevin's library (the factory sounds are gone): tools in /tmp/lib/build.py's order */
     {"CHOIR HAZE", {0, 64, 60, 0, 40, 22, 60, 10}, {90, 96, 120, 100}, 0, 0, FX(0, 70, 20, 80), XP(P_LD_PIT + 1, 1, P_LRATE + 1, 12)},
-    {"VOWEL BASS", {95, 0, 68, 0, 100, 0, 80, 0}, {0, 70, 70, 30}, 0, 1, FX(10, 0, 0, 6), XP(P_TRANS + 1, -12)},
+    {"WOW BASS", {95, 0, 68, 0, 100, 0, 80, 0}, {0, 70, 70, 30}, 0, 1, FX(10, 0, 0, 6), XP(P_TRANS + 1, -12)},
 };
 
 static const engine_t ENG_FORMANT = {

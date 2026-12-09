@@ -324,7 +324,21 @@ UI_SMALL static void studio_tracks_draw(void)
         ratio[1] = t->p[P_MUTE] ? 0 : (int32_t)lvl * 1000 / 127;
         ratio[2] = (t->p[P_SLEN] - 1) * 1000 / 63;
         ratio[3] = (t->p[P_PAN] + 64) * 1000 / 127;
-        te_dials(184, lab, val, ratio, song.sel, &footer);
+        if (!is_drum(t)) {                             /* (mod) a synth track: its sound's knobs (ui.c home_id) */
+            static const char *const slab[4] = {"cutoff", "reso", "reverb", "delay"};
+            static const char *const flab[4] = {"cutoff", "filter", "reverb", "delay"};   /* (no resonance: FILTER) */
+            uint32_t k;
+            for (k = 0; k < 4u; k++) {
+                uint32_t id = home_id(k);
+                const param_desc_t *d = track_desc(t, id);
+                int32_t x = t->p[id], span = d->max - d->min;
+                fmt_int(v[k], x);
+                ratio[k] = span > 0 ? (x - d->min) * 1000 / span : 0;
+            }
+            te_dials(184, home_id(1) == P_TFLT ? flab : slab, val, ratio, song.sel + 97u * (uint32_t)t->eng_req, &footer);
+        } else {
+            te_dials(184, lab, val, ratio, song.sel, &footer);
+        }
     }
 }
 

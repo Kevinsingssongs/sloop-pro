@@ -265,11 +265,6 @@ static void phys_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
  * 98 1 : 3.57 : 7.65, 116 1 : 4.0 : 9.0 (a tuned bar: 1 : 4 : 10) */
 static const preset_t PHYS_PRESETS[] = {
     /* (mod) Kevin's library (the factory sounds are gone): tools in /tmp/lib/build.py's order */
-    {"HIFI GRAND", {PM_PIANO, 64, 78, 92, 60, 90, 46, 40}, {0, 100, 127, 46}, 0, 0, FX(0, 0, 0, 26)},
-    {"SOFT GRAND", {PM_PIANO, 60, 52, 100, 64, 80, 40, 26}, {0, 100, 127, 52}, 0, 0, FX(0, 0, 0, 34)},
-    {"FELT GRAND", {PM_PIANO, 56, 18, 112, 66, 40, 36, 30}, {0, 100, 127, 70}, 0, 0, FX(0, 0, 0, 44)},
-    {"UPRIGHT", {PM_PIANO, 84, 70, 62, 72, 86, 96, 72}, {0, 100, 127, 36}, 0, 0, FX(0, 0, 0, 18)},
-    {"BRIGHT GRND", {PM_PIANO, 70, 104, 86, 56, 100, 50, 50}, {0, 100, 127, 42}, 0, 0, FX(0, 0, 0, 22)},
     {"STRING BASS", {PM_STRING, 60, 45, 74, 35, 100, 0, 8}, {0, 100, 127, 30}, 0, 1, FX(0, 0, 0, 6), XP(P_TRANS + 1, -12)},
     {"NYLON BASS", {PM_STRING, 40, 36, 70, 30, 80, 0, 10}, {0, 100, 127, 26}, 0, 1, FX(0, 0, 0, 6), XP(P_TRANS + 1, -12)},
 };

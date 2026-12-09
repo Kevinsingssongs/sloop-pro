@@ -498,11 +498,35 @@ UI_SMALL static int32_t accel(uint32_t role, int32_t s, int32_t range)
 /* TRACKS page: KNOB 1 SWING (the groove of every track, MPC 50..75 %), 2 LEVEL (0 = mute; the drum
  * track: GLO > DRUMS LEVEL), 3 LEN of its pattern, 4 PAN. A track muted with MUTE (GLO + key, the
  * editor): the first turn of KNOB 2 unmutes it */
+/* (mod) a synth track's sound knobs, as HOME's: KNOB 1 cutoff, 2 resonance, 3 reverb, 4 delay (ui.c home_id); on the
+ * TRACKS page and over the visualiser too */
+UI_SMALL static void sound_knob(uint32_t slot, int32_t steps)
+{
+    uint32_t id = home_id(slot);
+    const param_desc_t *d = track_desc(TSEL, id);
+    int16_t *vp = &TSEL->p[id];
+    *vp = (int16_t)clamp(*vp + accel(EN_K1 + slot, steps, d->names ? 0 : d->max - d->min), d->min, d->max);
+    if (p_lockable(id))
+        ui.lock_par = (uint8_t)id;
+    ml_knob(TSEL, id);
+    ui.force = 1;
+    if (vis_shown()) {                                  /* (the visualiser: what it turned, a moment) */
+        char b[16];
+        str_cpy(b, d->label, 8);
+        str_cpy(b + str_len(b), " ", 2);
+        fmt_int(b + str_len(b), *vp);
+        ui_message(b);
+    }
+}
 UI_SMALL static void tracks_edit(uint32_t slot, int32_t steps)
 {
     track_t *t = TSEL;
     int16_t *vp;
     const param_desc_t *d;
+    if (!is_drum(t)) {                                  /* (mod) a synth track: its sound's knobs (SWING: GLO) */
+        sound_knob(slot, steps);
+        return;
+    }
     switch (slot) {
     case 0:
         vp = &song.g[G_SWING];
@@ -1667,7 +1691,11 @@ UI_SMALL static void ui_input(void)
         if ((s = panel_enc(EN_SELECT)) != 0)
             vis_select(s);
         for (k = 0; k < 4u; k++)
-            panel_enc(EN_K1 + k);
+            if ((s = panel_enc(EN_K1 + k)) != 0 && !is_drum(TSEL)) {   /* (mod) the sound's knobs, as HOME's */
+                ui.hot_col = (uint8_t)k;
+                ui.hot_t = 40;
+                sound_knob(k, s);
+            }
     }
     if ((s = panel_enc(EN_SELECT)) != 0 && (rec_wait || ft_on || !page_walk(s))) {   /* SELECT: the pages of the
                                                      * family shown, else (and on the REC screen) the tempo */

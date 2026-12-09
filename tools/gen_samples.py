@@ -46,7 +46,8 @@ TR = 22050                                   # stored sample rate
 # The other slots are user sets loaded from the web editor.
 # (mod, Kevin's library: the piano and the horns are gone, their flash went to the drums: 32 kHz, longer cymbals)
 CC0_SETS = [("BASS", "oneshot"), ("VIBES", "oneshot"),
-            ("STRGS", "oneshot"), ("FLUTE", "sus"), ("SCRCH", "oneshot"), ("KIT", "kit")]
+            ("STRGS", "oneshot"), ("FLUTE", "sus"), ("SCRCH", "oneshot"), ("KIT", "kit"),
+            ("PIANO", "piano")]                      # (mod: the original grand back, after the kit: the numbers kept)
 MEASURED_TUNING = ()                         # sets recorded off A440 (measured near the named note)
 
 # the preset of each set: name, {SET (filled in), TUNE, BITS, LOOP (filled in), CUT, -, DRV, -}, env, mono,
@@ -61,6 +62,11 @@ EXTRA_PRESETS = [
     ("VIBES", "VIBE TREM", [0, 0, 0, 0, 120, 0, 0, 0], (0, 127, 127, 72), 0, (0, 24, 40, 34), ("P_LSYNC", 8, "P_LWAVE", 1, "P_LD_AMP", 60, "P_LPOL", 1)),
     ("VIBES", "DUSTY VIBES", [0, -12, 50, 0, 70, 0, 20, 0], (0, 127, 127, 70), 0, (0, 40, 30, 44), ("P_LD_PIT", 1, "P_LRATE", 26)),
     ("FLUTE", "MELLO FLUTE", [0, 0, 30, 0, 90, 0, 10, 0], (16, 80, 120, 60), 0, (0, 30, 20, 40), ("P_LD_PIT", 2, "P_LRATE", 24)),
+    ("PIANO", "GRAND PNO", [0, 0, 0, 0, 127, 0, 0, 0], (0, 110, 0, 58), 0, (0, 6, 8, 24), ()),   # SLOOP's own
+    ("PIANO", "DUSTY PNO", [0, 0, 34, 0, 96, 0, 24, 0], (0, 98, 0, 52), 0, (0, 8, 10, 22), ()),
+    ("PIANO", "LOFI KEYS", [0, 0, 45, 0, 78, 0, 30, 0], (0, 108, 0, 60), 0, (0, 30, 18, 34), ("P_LD_PIT", 1, "P_LRATE", 38)),
+    ("PIANO", "WARM PNO", [0, 0, 0, 0, 96, 0, 0, 0], (0, 116, 10, 70), 0, (0, 10, 6, 34), ()),
+    ("PIANO", "FELT PIANO", [0, 0, 0, 0, 52, 0, 0, 0], (6, 124, 30, 96), 0, (0, 14, 0, 46), ()),
     ("STRGS", "PIZZ PULSE", [0, 0, 0, 0, 110, 0, 0, 0], (0, 127, 127, 30), 0, (0, 20, 70, 34), ()),
 ]
 
