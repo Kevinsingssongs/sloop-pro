@@ -965,6 +965,25 @@ static void kitlay_save(void)
     if (st_save(OBJ_KITLAY, &kitlay, sizeof kitlay) == 0)
         kitlay_dirty = 0;
 }
+/* (mod) each sound's octave (ui.c poct): in at power-on (none, or damaged: all 0), out with the settings when it changed */
+static void poct_boot(void)
+{
+    static poct_t o;
+    if (st_load(OBJ_POCT, &o, sizeof o) == (int)sizeof o && o.magic == POCT_MAGIC && o.crc == st_crc32(&o, sizeof o - 4u))
+        poct = o;
+    else
+        memset(&poct, 0, sizeof poct);
+    poct_dirty = 0;
+}
+static void poct_save(void)
+{
+    if (!poct_dirty)
+        return;
+    poct.magic = POCT_MAGIC;
+    poct.crc = st_crc32(&poct, sizeof poct - 4u);
+    if (st_save(OBJ_POCT, &poct, sizeof poct) == 0)
+        poct_dirty = 0;
+}
 static void smkset_save(void)
 {
     smkset_t s;
@@ -1062,6 +1081,7 @@ UI_SMALL static void persist_boot(void)                    /* before settings_in
     daw_boot();                                    /* SMK-37: DAW mode */
     smkset_boot();                                 /* SMK-37: the HOME menu's own settings */
     kitlay_boot();                                 /* (mod) the kits' pad layouts, the effects' pans */
+    poct_boot();                                   /* (mod) each sound's octave */
 #endif
     up_boot();                                     /* user presets */
     fm6_bank_boot();                               /* the FM6 patch bank (fm6_bank.c) */
@@ -1225,6 +1245,7 @@ UI_SMALL static void settings_save(void)
     daw_save();
     smkset_save();
     kitlay_save();                                 /* (mod) */
+    poct_save();                                   /* (mod) each sound's octave */
 #endif
     {
         uint8_t mp[MIDI_PART];

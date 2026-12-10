@@ -1707,6 +1707,9 @@ UI_SMALL static void ui_input(void)
                 song.octave = 0;
             else
                 song.octave += b == B_OCTDN ? (song.octave > -3 ? -1 : 0) : (song.octave < 3 ? 1 : 0);
+#if BOARD_SMK37
+            poct_store();                               /* (mod) kept with the sound */
+#endif
             break;
         }
         case B_ENV:

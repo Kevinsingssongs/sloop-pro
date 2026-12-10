@@ -1246,6 +1246,50 @@ UI_SMALL static void pc_poll(void)
         ui.force = 1;
     }
 }
+#if BOARD_SMK37
+/* (mod) each sound's own octave: OCT- / OCT+ on a synth track sets it for the sound loaded (the factory sound, or
+ * the user preset: a favourite is one of these), and loading the sound (or selecting its track) brings it back.
+ * Kept in their own flash object (project.c poct_boot / poct_save); never set: 0 */
+#define POCT_NB 224u
+#define POCT_MAGIC 0x3154434Fu                      /* "OCT1" */
+typedef struct {
+    uint32_t magic;
+    int8_t b[POCT_NB];                              /* by factory sound (ui.c BANK order) */
+    int8_t u[UP_SLOTS];                             /* by user preset slot */
+    uint32_t crc;
+} poct_t;
+_Static_assert(NBANK <= POCT_NB, "an octave a factory sound");
+static poct_t poct;
+static uint8_t poct_dirty;
+UI_SMALL static int8_t *poct_slot(void)              /* the selected track's sound's octave (0: none: the drums, ...) */
+{
+    uint32_t tot, cur, s;
+    if (is_drum(TSEL))
+        return 0;
+    cur = base_pos(&tot);
+    if (cur < NBANK)
+        return &poct.b[cur];
+    s = user_of(TSEL);
+    return s < UP_SLOTS ? &poct.u[s] : 0;
+}
+UI_SMALL static void poct_recall(void)               /* the sound's octave onto the keys */
+{
+    int8_t *o = poct_slot();
+    if (o)
+        song.octave = (int8_t)clamp(*o, -3, 3);
+}
+UI_SMALL static void poct_store(void)                /* OCT- / OCT+: the octave kept with the sound */
+{
+    int8_t *o = poct_slot();
+    if (o && *o != song.octave) {
+        *o = song.octave;
+        poct_dirty = 1;
+        settings_later = 1;                          /* (saved when quiet) */
+    }
+}
+#else
+#define poct_recall() ((void)0)
+#endif
 UI_SMALL static void preset_go(uint32_t n)                    /* load list index n into the selected track */
 {
     uint32_t k, e = preset_at(n, &k), b[FAV_N];
@@ -1254,11 +1298,13 @@ UI_SMALL static void preset_go(uint32_t n)                    /* load list index
     fav_at = (int8_t)(n < fav_list(b) ? (int32_t)n : -1);
     if (e == NENGINES) {
         up_load(k);
+        poct_recall();                               /* (mod) its own octave */
         return;
     }
     if (e != TSEL->eng_req)
         select_engine(e);
     apply_preset(k);
+    poct_recall();                                   /* (mod) its own octave */
     ui.force = 1;
 }
 
@@ -1312,6 +1358,7 @@ UI_SMALL static void track_select(uint32_t i)
     if (i >= NTRK || i == song.sel)
         return;
     song.sel = (uint8_t)i;
+    poct_recall();                                   /* (mod) the octave of the sound on it */
     rec_follow(i);                                   /* LIVE: recording follows the selected track */
     ui.entry_open = 0;
     ui.cursor = 0;
