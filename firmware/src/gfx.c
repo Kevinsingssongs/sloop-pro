@@ -26,6 +26,11 @@ typedef struct {               /* proportional, see tools/gen_font.py */
                                 * bit first, each glyph from a whole byte); 0 = 2 pixels a byte, alpha 0..15 */
 } felucca_font_t;
 #include "felucca_font.h"
+#if BOARD_SMK37
+/* (mod) ORCHID CHORDS: the chord's name, as big as the screen takes (FONT_S at 4x: 32 px a letter, 64 high) */
+static const uint8_t FONT_XL_ADV[64] = {[0 ... 63] = 32}, FONT_XL_BW[64] = {[0 ... 63] = 48};
+static const felucca_font_t FONT_XL = { 64, 8, 32, 95, 2, FONT_XL_ADV, FONT_XL_BW, FONT_S_OFF, FONT_S_DATA, 1 };
+#endif
 
 #define CV_MAX (240u * 124u)      /* the graph strip is 240 x 124 */
 static uint16_t cv_px[CV_MAX] __attribute__((section(".pool")));

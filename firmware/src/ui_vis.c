@@ -671,42 +671,51 @@ static void vis_draw(void)
 /* (mod) ORCHID CHORDS' screen (seq.c orc_*): the chord played last, big (its name, its notes), the eight pads (the
  * held ones lit), the macros; until a chord is played, the type held (or what to do) */
 static const char *const ORC_NOTE[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
-static void orc_suffix(uint32_t mask, char *b)   /* the chord's name after its root ("m7", "maj9", "dim7"...) */
+static void orc_suffix(uint32_t mask, char *b)   /* the chord's name after its root, in capitals (the screen has no
+                                                 * small letters: "MIN7", "MAJ9", "DIM7", "MIN7-5", "SUS4") */
 {
     uint32_t ty = orc_type(mask), s6 = (mask >> 4) & 1u, m7 = (mask >> 5) & 1u, M7 = (mask >> 6) & 1u, n9 = (mask >> 7) & 1u;
-    const char *base = ty == 0u ? "dim" : ty == 1u ? "m" : ty == 3u ? "sus" : "";
+    const char *base = ty == 0u ? "DIM" : ty == 1u ? "MIN" : "";
     b[0] = 0;
+    if (ty > 3u)
+        return;
     if (ty == 0u && m7 && !M7) {
-        str_cpy(b, n9 ? "m9b5" : "m7b5", 8);
+        str_cpy(b, n9 ? "MIN9-5" : "MIN7-5", 8);
         return;
     }
     if (ty == 0u && s6 && !m7 && !M7) {
-        str_cpy(b, n9 ? "dim7add9" : "dim7", 10);
+        str_cpy(b, n9 ? "DIM7+9" : "DIM7", 8);
         return;
     }
-    if (ty != 3u)
-        str_cpy(b, base, 4);
+    str_cpy(b, base, 4);
     if (s6)
         str_cpy(b + str_len(b), n9 && !m7 && !M7 ? "6/9" : "6", 4);
     if (M7)
-        str_cpy(b + str_len(b), n9 ? "maj9" : "maj7", 5);
+        str_cpy(b + str_len(b), n9 ? "MAJ9" : "MAJ7", 5);
     else if (m7)
         str_cpy(b + str_len(b), n9 ? "9" : "7", 2);
     else if (n9 && !s6)
-        str_cpy(b + str_len(b), "add9", 5);
+        str_cpy(b + str_len(b), "ADD9", 5);
     if (ty == 3u)
-        str_cpy(b + str_len(b), "sus4", 5);
+        str_cpy(b + str_len(b), "SUS4", 5);
 }
+/* the screen: the chord sounding, its name huge (as the Orchid shows it), bright while a key holds it and staying,
+ * dimmer, once let go; its notes under it; the eight pads (the held ones lit); the macros */
 static void chord_draw(void)
 {
-    static const char *const LBL[8] = {"DIM", "MIN", "MAJ", "SUS", "6", "m7", "M7", "9"};
-    uint32_t pass, m = orc_mask(), i, recent = orc_root != 0xFFu && fm1_ms - orc_ms < 4000u;
+    static const char *const LBL[8] = {"DIM", "MIN", "MAJ", "SUS", "6", "7", "MAJ7", "9"};
+    uint32_t pass, m = orc_mask(), i, played = orc_root != 0xFFu, on = orc_snd_key != 0u;
     uint16_t tc = TE_COL[song.sel & 3u], amber = RGB(255, 180, 60), blue = RGB(120, 200, 255);
-    char root[8], name[20], notes[24];                  /* (the big font has no small letters: the root big, the rest
-                                                         * beside it) */
-    if (!ui.force && (ui.frame & 1u))
+    uint16_t big = on ? amber : played ? RGB(150, 110, 50) : C_WHITE;
+    char root[8], name[20], full[28], notes[24];
+    if (!ui.force && (ui.frame & 1u) && !on)
         return;
-    if (recent) {                                   /* the chord played last */
+    if (!on && orc_type(m) < 4u) {                  /* a type held, no key: the chord it would be */
+        str_cpy(root, "-", 2);
+        orc_suffix(m, name);
+        str_cpy(notes, "PLAY A KEY", 12);
+        big = C_WHITE;
+    } else if (played) {                            /* the chord sounding (or the last one) */
         str_cpy(root, ORC_NOTE[orc_root % 12u], 3);
         orc_suffix(orc_mask_last, name);
         notes[0] = 0;
@@ -715,38 +724,38 @@ static void chord_draw(void)
                 str_cpy(notes + str_len(notes), "  ", 3);
             str_cpy(notes + str_len(notes), ORC_NOTE[orc_nt[i] % 12u], 3);
         }
-    } else if (orc_type(m) < 4u) {                  /* a type held, no key yet */
-        str_cpy(root, "-", 2);
-        orc_suffix(m, name);
-        str_cpy(notes, "PLAY A KEY", 12);
     } else {
         str_cpy(root, "CHORDS", 8);
         name[0] = 0;
         str_cpy(notes, "HOLD PADS, PLAY KEYS", 22);
     }
+    str_cpy(full, root, 8);
+    str_cpy(full + str_len(full), name, 20);
     for (pass = 0; pass < 2u; pass++) {
         cv_begin(240, 120, C_BLACK);
         cv_oy = -(int32_t)(pass * 120u);
         cv_text(120 - text_w(&FONT_S, "CHORD MODE") / 2, 4, &FONT_S, "CHORD MODE", tc);
-        {
-            int32_t wr = text_w(&FONT_L, root), ws = name[0] ? text_w(&FONT_S, name) + 4 : 0, x0 = 120 - (wr + ws) / 2;
-            cv_text(x0, 34, &FONT_L, root, recent ? amber : C_WHITE);
-            if (name[0])
-                cv_text(x0 + wr + 4, 50, &FONT_S, name, recent ? amber : C_WHITE);
-        }
-        cv_text(120 - text_w(&FONT_S, notes) / 2, 84, &FONT_S, notes, recent ? C_WHITE : C_DIM);
+        if (text_w(&FONT_XL, full) <= 236)          /* all of it huge */
+            cv_text(120 - text_w(&FONT_XL, full) / 2, 26, &FONT_XL, full, big);
+        else if (text_w(&FONT_XL, root) + 4 + text_w(&FONT_L, name) <= 236) {   /* the root huge, the rest beside */
+            int32_t wr = text_w(&FONT_XL, root), x0 = 120 - (wr + 4 + text_w(&FONT_L, name)) / 2;
+            cv_text(x0, 26, &FONT_XL, root, big);
+            cv_text(x0 + wr + 4, 58, &FONT_L, name, big);
+        } else
+            cv_text(120 - text_w(&FONT_L, full) / 2, 42, &FONT_L, full, big);
+        cv_text(120 - text_w(&FONT_S, notes) / 2, 96, &FONT_S, notes, on ? C_WHITE : C_DIM);
         for (i = 0; i < 8u; i++) {                  /* the pads, as they sit: types above, extensions below */
-            int32_t x = 12 + (int32_t)(i & 3u) * 56, y = i < 4u ? 114 : 150, on = (int32_t)((m >> i) & 1u);
+            int32_t x = 12 + (int32_t)(i & 3u) * 56, y = i < 4u ? 120 : 154, lit = (int32_t)((m >> i) & 1u);
             uint16_t c = i < 4u ? amber : blue;
-            if (on)
-                cv_rect(x, y, 48, 28, c);
+            if (lit)
+                cv_rect(x, y, 48, 26, c);
             else {
                 cv_rect(x, y, 48, 1, c);
-                cv_rect(x, y + 27, 48, 1, c);
-                cv_rect(x, y, 1, 28, c);
-                cv_rect(x + 47, y, 1, 28, c);
+                cv_rect(x, y + 25, 48, 1, c);
+                cv_rect(x, y, 1, 26, c);
+                cv_rect(x + 47, y, 1, 26, c);
             }
-            cv_text(x + 24 - text_w(&FONT_S, LBL[i]) / 2, y + 6, &FONT_S, LBL[i], on ? C_BLACK : c);
+            cv_text(x + 24 - text_w(&FONT_S, LBL[i]) / 2, y + 5, &FONT_S, LBL[i], lit ? C_BLACK : c);
         }
         if (pass)
             vis_macros();

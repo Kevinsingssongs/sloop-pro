@@ -43,7 +43,7 @@ static const uint16_t SCALE_MASK[] = {
 #define KB_SILENT 255u
 static uint32_t kb_prev;
 /* per key: what its press started, so its release ends the same (whatever the layer or track is now) */
-enum { KS_NONE, KS_NOTE, KS_DRUM, KS_ROLL, KS_ERASE, KS_FX, KS_UI, KS_MOD };   /* KS_MOD: a chord modifier (2.4) */
+enum { KS_NONE, KS_NOTE, KS_DRUM, KS_ROLL, KS_ERASE, KS_FX, KS_UI, KS_MOD, KS_ORC };   /* KS_ORC: a key in chord mode (mod) */   /* KS_MOD: a chord modifier (2.4) */
 static uint8_t kb_kind[27], kb_trk[27], kb_n[27], kb_nt[27][4], kb_root[27];   /* kb_root: a chord key's note (CHORD+) */
 static int8_t kb_oct[27];                   /* the octave buttons when the key went down (arp_add: held_key, #191) */
 static uint8_t last_note = 60;
@@ -2280,21 +2280,119 @@ static uint32_t orc_notes(uint32_t n, uint32_t mask, uint8_t *c)
             c[j++] = (uint8_t)(n + iv[i]);
     return j;
 }
-static uint32_t orc_play(uint32_t n, uint8_t *c)         /* chord mode, a type held: the chord (noted for the screen) */
+/* the voice of chord mode (mod, after the Orchid's "Free" play style): one chord (or note) at a time, the last key's.
+ * A key down plays its chord (a type held) or its note (none); another key down takes over (the last key wins); the
+ * key sounding let go while older ones are still down: the newest of those sounds again (the chord type sounding). While a
+ * key is down, a pad pressed plays the chord again (a type: that chord, with the extensions held; an extension: the
+ * chord sounding with the extensions held now): E MAJ to E MIN without lifting the key. Pads let go change nothing.
+ * Keys: 0..26 the 27, 32 + k an outer key k */
+#define ORC_NSTK 8u
+static uint8_t orc_stk[ORC_NSTK], orc_stk_root[ORC_NSTK], orc_stk_vel[ORC_NSTK], orc_stk_n;   /* the keys down, oldest first */
+static uint8_t orc_snd[4], orc_snd_n, orc_snd_trk;
+static volatile uint8_t orc_snd_key;              /* the key sounding + 1, 0: none */
+static uint8_t orc_hold;                          /* the pads of the chord sounding (0: a single note) */
+static uint8_t orc_btn_prev;
+static void orc_stop(void)                        /* the chord sounding ends */
 {
-    uint32_t m = orc_mask(), k = orc_notes(n, m, c);
-    if (k) {
-        memcpy(orc_nt, c, k);
-        orc_n = (uint8_t)k;
-        orc_mask_last = (uint8_t)m;
-        orc_root = (uint8_t)n;
-        orc_ms = fm1_ms;
+    uint32_t i, ti = orc_snd_trk % NTRK, mc = trk_midi_ch(ti);
+    track_t *t = &trk[ti];
+    for (i = 0; i < orc_snd_n; i++) {
+        uint32_t n = orc_snd[i];
+        input_off(t, n);
+        if (kh_on(t) && kh_has(t, n)) {           /* (KBD HOLD: its MIDI note-off waits with it, as a key's) */
+            kh_mo[ti][(n >> 5) & 3u] |= 1u << (n & 31u);
+            kh_mc[ti] = (uint8_t)mc;
+        } else {
+            midi_out_note(mc, n, 0);
+        }
     }
-    return k;
+    orc_snd_n = 0;
+    orc_snd_key = 0;
+}
+static void orc_sound(uint32_t s, uint32_t mask)  /* the key orc_stk[s] sounds, with the pads mask */
+{
+    uint32_t id = orc_stk[s], root = orc_stk_root[s], i, ti = orc_snd_trk % NTRK, mc = trk_midi_ch(ti);
+    track_t *t = &trk[ti];
+    orc_stop();
+    orc_hold = (uint8_t)mask;
+    if ((orc_snd_n = (uint8_t)orc_notes(root, mask, orc_snd)) == 0u) {
+        orc_snd[0] = (uint8_t)root;               /* no type: the note */
+        orc_snd_n = 1;
+        orc_hold = 0;
+    }
+    memcpy(orc_nt, orc_snd, orc_snd_n);           /* (the screen) */
+    orc_n = orc_snd_n;
+    orc_mask_last = orc_hold;
+    orc_root = (uint8_t)root;
+    orc_ms = fm1_ms;
+    orc_snd_key = (uint8_t)(id + 1u);
+    if (id < 27u) {                               /* (the arp keeps the key, #191) */
+        kb_root[id] = (uint8_t)root;
+        kb_oct[id] = (int8_t)song.octave;
+        in_key = (uint8_t)(id + 1u);
+    }
+    for (i = 0; i < orc_snd_n; i++) {
+        in_chord = orc_snd_n > 1u ? orc_snd : 0;
+        in_chord_n = orc_snd_n;
+        in_chord_i = (uint8_t)i;
+        input_on(t, orc_snd[i], orc_stk_vel[s]);
+        in_chord = 0;
+        midi_out_note(mc, orc_snd[i], orc_stk_vel[s]);
+    }
+    in_key = 0;
+    if (!(kb_prev & ~(id < 27u ? 1u << id : 0u)) || pen_n >= 4u)   /* (the pen of the SEQ layer: this chord) */
+        pen_n = 0;
+    for (i = 0; i < orc_snd_n && pen_n < 4u; i++)
+        pen_note[pen_n++] = orc_snd[i];
+}
+static void orc_unstack(uint32_t id)
+{
+    uint32_t i, j;
+    for (i = j = 0; i < orc_stk_n; i++)
+        if (orc_stk[i] != id) {
+            orc_stk[j] = orc_stk[i];
+            orc_stk_root[j] = orc_stk_root[i];
+            orc_stk_vel[j++] = orc_stk_vel[i];
+        }
+    orc_stk_n = (uint8_t)j;
+}
+static void orc_press(uint32_t id, uint32_t root, uint32_t vel, uint32_t trk_i)   /* a key down in chord mode */
+{
+    uint32_t m = orc_mask();
+    orc_unstack(id);
+    if (orc_stk_n >= ORC_NSTK)                    /* (full: the oldest goes) */
+        orc_unstack(orc_stk[0]);
+    orc_stk[orc_stk_n] = (uint8_t)id;
+    orc_stk_root[orc_stk_n] = (uint8_t)root;
+    orc_stk_vel[orc_stk_n++] = (uint8_t)(vel ? vel : 1u);
+    orc_stop();                                   /* (the last key wins: the chord before it ends) */
+    orc_snd_trk = (uint8_t)trk_i;
+    orc_sound(orc_stk_n - 1u, orc_type(m) < 4u ? m : 0u);
+}
+static void orc_release(uint32_t id)              /* a chord-mode key up */
+{
+    uint32_t was = orc_snd_key == id + 1u, m = orc_mask();
+    orc_unstack(id);
+    if (!was)
+        return;
+    orc_stop();
+    if (orc_stk_n)                                /* an older key still down: it sounds again */
+        orc_sound(orc_stk_n - 1u, orc_type(m) < 4u ? m : orc_hold);
+}
+static void orc_block(void)                       /* the pads pressed while a key is down: the chord again */
+{
+    uint32_t m = orc_mask(), dn = m & ~(uint32_t)orc_btn_prev, tgt;
+    orc_btn_prev = (uint8_t)m;
+    if (!dn || !orc_snd_key || !orc_stk_n)
+        return;
+    tgt = (orc_type(m) < 4u ? m & 15u : orc_hold & 15u) | (m & 0xF0u);
+    if (orc_type(tgt) < 4u)
+        orc_sound(orc_stk_n - 1u, tgt);
 }
 #else
 #define orc_on 0
-static uint32_t orc_play(uint32_t n, uint8_t *c) { (void)n; (void)c; return 0; }
+static void orc_press(uint32_t id, uint32_t root, uint32_t vel, uint32_t trk_i) { (void)id; (void)root; (void)vel; (void)trk_i; }
+static void orc_release(uint32_t id) { (void)id; }
 #endif
 
 static void key_down(uint32_t k)
@@ -2398,9 +2496,13 @@ static void key_down(uint32_t k)
         kb_kind[k] = KS_NOTE;
         kb_root[k] = (uint8_t)n;
         kb_oct[k] = (int8_t)song.octave;
-        if (orc_on && (kb_n[k] = (uint8_t)orc_play(n, kb_nt[k])) != 0u) {
-            /* (mod) ORCHID CHORDS: the chord of the pads held */
-        } else if (t->p[P_CHORD]) {
+        if (orc_on) {                               /* (mod) ORCHID CHORDS: chord mode's one voice */
+            kb_kind[k] = KS_ORC;
+            kb_trk[k] = (uint8_t)sel;
+            orc_press(k, n, key_vel(k), sel);
+            return;
+        }
+        if (t->p[P_CHORD]) {
             kb_n[k] = (uint8_t)chord_play_notes(t, n, chord_mods(), kb_nt[k]);   /* (the modifiers held, voiced) */
         } else {
             kb_nt[k][0] = (uint8_t)n;
@@ -2439,6 +2541,9 @@ static void key_up(uint32_t k)
         return;
     case KS_UI:
         lk_push(kb_nt[k][0], k, 0);
+        return;
+    case KS_ORC:                                    /* (mod) ORCHID CHORDS */
+        orc_release(k);
         return;
     case KS_MOD:                                    /* a CHORD+ modifier let go: the chords held change back */
         chord_revoice(kb_trk[k]);
@@ -2515,7 +2620,7 @@ static void audition_block(void)
  * (a white key a sound, a black key the white key's left of it): C3 KICK, D3 SNARE, E3 HAT below; A5 OPEN HAT,
  * B5 CRASH, C6 RIDE above (G#5: COWBELL, G5's). Only the 16 lanes: projects stay SLOOP / FM-1 compatible. */
 static uint8_t ext_note[FM1_NKEY], ext_trk[FM1_NKEY];   /* note + 1 sounding, 0 = none; 0x80 | lane: a drum */
-static uint8_t ext_more[FM1_NKEY][3], ext_nmore[FM1_NKEY];   /* (mod) ORCHID CHORDS: a chord's other notes */
+static uint8_t ext_orc[FM1_NKEY];                 /* (mod) ORCHID CHORDS: down in chord mode (its voice: orc_*) */
 static const int8_t EXT_LANE[FM1_NKEY] = {0, 0, 2, 2, 4, [32] = 15, [33] = 5, [34] = 5, [35] = 11, [36] = 12};
 static uint32_t ext_quiet[16];                    /* a lane hit from an outer key: no pad light until (ms) */
 /* the pads, DRUM KIT (smk_input.h, the default; KNOB BANK + FADER BANK: STEPS): the drum kit whatever track is selected,
@@ -2711,7 +2816,10 @@ static void ext_keys_block(void)
         if (k >= FM1_NKEY)
             continue;
         if (!v) {
-            if (ext_note[k] & 0x80u) {                    /* a drum key let go */
+            if (ext_orc[k]) {                             /* (mod) a chord-mode key let go */
+                ext_orc[k] = 0;
+                orc_release(32u + k);
+            } else if (ext_note[k] & 0x80u) {             /* a drum key let go */
                 uint32_t lane = ext_note[k] & 15u;
                 if (ft_on && ft_trk == TRK_DRUM)
                     ft_note_off(lane);
@@ -2719,21 +2827,15 @@ static void ext_keys_block(void)
                 midi_out_event(0x08u | (0x80u | mc) << 8 | (uint32_t)LANE_NOTE[lane] << 16);
                 ext_note[k] = 0;
             } else if (ext_note[k]) {
-                uint32_t q;
                 t = &trk[ext_trk[k] % NTRK];
                 mc = trk_midi_ch(ext_trk[k] % NTRK);
                 input_off(t, ext_note[k] - 1u);
                 midi_out_event(0x08u | (0x80u | mc) << 8 | (uint32_t)(ext_note[k] - 1u) << 16);
-                for (q = 0; q < ext_nmore[k]; q++) {
-                    input_off(t, ext_more[k][q]);
-                    midi_out_event(0x08u | (0x80u | mc) << 8 | (uint32_t)ext_more[k][q] << 16);
-                }
-                ext_nmore[k] = 0;
                 ext_note[k] = 0;
             }
             continue;
         }
-        if (layer_now() != LY_PLAY || ext_note[k])
+        if (layer_now() != LY_PLAY || ext_note[k] || ext_orc[k])
             continue;
         if (is_drum(t)) {                                 /* more drums */
             uint32_t lane = (uint32_t)EXT_LANE[k] & 15u, lvl = smk_vel_lvl(v);
@@ -2746,26 +2848,16 @@ static void ext_keys_block(void)
         }
         {
             uint32_t n = (uint32_t)clamp(53 + (int32_t)k - (int32_t)SMK_KEY_F3 + 12 * song.octave + t->p[P_TRANS], 0, 127);
-            uint8_t ch[4];
-            uint32_t nc = orc_on ? orc_play(n, ch) : 0u, q;   /* (mod) ORCHID CHORDS: a chord here too */
-            if (!nc) {
-                ch[0] = (uint8_t)n;
-                nc = 1;
+            if (orc_on) {                                 /* (mod) ORCHID CHORDS: chord mode's one voice */
+                ext_orc[k] = 1;
+                orc_press(32u + k, n, v, sel);
+                continue;
             }
-            ext_note[k] = (uint8_t)(ch[0] + 1u);
+            ext_note[k] = (uint8_t)(n + 1u);
             ext_trk[k] = (uint8_t)sel;
-            ext_nmore[k] = (uint8_t)(nc - 1u);
-            for (q = 1; q < nc; q++)
-                ext_more[k][q - 1u] = ch[q];
             mc = trk_midi_ch(sel);
-            for (q = 0; q < nc; q++) {
-                in_chord = nc > 1u ? ch : 0;
-                in_chord_n = (uint8_t)nc;
-                in_chord_i = (uint8_t)q;
-                input_on(t, ch[q], v);
-                in_chord = 0;
-                midi_out_event(0x09u | (0x90u | mc) << 8 | (uint32_t)ch[q] << 16 | v << 24);
-            }
+            input_on(t, n, v);
+            midi_out_event(0x09u | (0x90u | mc) << 8 | n << 16 | v << 24);
         }
     }
 }
@@ -2837,6 +2929,7 @@ static void keyboard_block(void)
 #if BOARD_SMK37
     daw_follow();                                     /* (DAW mode: the keys send MIDI, smk_daw.h) */
     pedal_block();                                    /* (SLOOP Pro: the sustain pedal) */
+    orc_block();                                      /* (mod) ORCHID CHORDS: a pad pressed under a key held */
     ext_keys_block();
     pick_aud_block();
     if (daw_isr) {
