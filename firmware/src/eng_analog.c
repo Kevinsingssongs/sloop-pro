@@ -165,6 +165,19 @@ static const preset_t ANALOG_PRESETS[] = {
     {"SUN PLUCK", {0, 10, 64, 0, 66, 30, 16, 64}, {0, 70, 30, 50}, 34, 0, FX(0, 50, 60, 40), XP(P_ITYPE + 1, 8, P_IA + 1, 40, P_IB + 1, 80, X_MWF, 1)},
     {"SAW PLUCK", {0, 10, 64, 0, 64, 40, 0, 64}, {0, 70, 20, 40}, 60, 0, FX(0, 40, 44, 34), XP(X_MWF, 1)},
     {"PICKED BS", {1, 4, 64, 0, 56, 20, 24, 64}, {0, 56, 60, 20}, 36, 1, FX(0, 0, 0, 4), XP(P_TRANS + 1, -12)},
+    /* (mod) ORCHID page: in the spirit of Telepathic Instruments' Orchid (its VA voices: warm chorused pads, soft
+     * brass and strings, mellow leads, a round bass): original settings */
+    {"OPAL PAD", {0, 22, 64, 0, 54, 10, 0, 40}, {60, 90, 118, 90}, 6, 0, FX(0, 85, 20, 70), XP(P_LRATE + 1, 12, P_LD_FLT + 1, 6, X_MWF, 1)},
+    {"VELVET STR", {4, 16, 64, 0, 60, 6, 0, 40}, {70, 90, 122, 96}, 4, 0, FX(0, 100, 10, 66), XP(P_LD_SHP + 1, 24, P_LRATE + 1, 10, X_MWF, 1)},
+    {"SILK BRASS", {0, 10, 64, 0, 56, 14, 0, 48}, {24, 84, 112, 50}, 30, 0, FX(0, 60, 16, 40), XP(X_MWF, 1)},
+    {"MOON LEAD", {1, 8, 64, 0, 64, 18, 10, 64}, {6, 70, 110, 50}, 12, 1, FX(0, 40, 50, 40), XP(P_GLIDE + 1, 30, P_LD_PIT + 1, 1, P_LRATE + 1, 70, P_LFADE + 1, 60, X_MWF, 1)},
+    {"DUSK SWELL", {0, 18, 64, 4, 52, 24, 0, 40}, {80, 100, 124, 100}, 40, 0, FX(0, 70, 30, 70), XP(X_MWF, 1)},
+    {"HALO PAD", {2, 30, 64, 0, 70, 6, 0, 40}, {90, 100, 124, 110}, 0, 0, FX(0, 100, 30, 90), XP(P_LD_PIT + 1, 1, P_LRATE + 1, 16)},
+    {"PETAL HIT", {0, 14, 64, 0, 62, 20, 10, 64}, {0, 70, 60, 40}, 30, 0, FX(0, 60, 60, 40)},
+    {"SUNNY KEYS", {2, 6, 64, 0, 72, 8, 0, 64}, {0, 80, 84, 44}, 16, 0, FX(0, 70, 30, 40)},
+    {"WARPED PAD", {0, 20, 64, 8, 52, 8, 0, 40}, {30, 90, 116, 80}, 0, 0, FX(0, 60, 20, 60), XP(P_LD_PIT + 1, 2, P_LRATE + 1, 8, X_MWF, 1)},
+    {"ORC BASS", {2, 0, 64, 0, 40, 10, 10, 64}, {0, 70, 110, 24}, 10, 1, FX(0, 0, 0, 4), XP(P_TRANS + 1, -12, P_GLIDE + 1, 12)},
+    {"ORC SYNBASS", {0, 4, 64, 0, 44, 20, 20, 64}, {0, 70, 100, 20}, 24, 1, FX(0, 10, 0, 4), XP(P_TRANS + 1, -12)},
 };
 
 /* (after Clipper 1.2) UNISON (voice.c unison_spread): both oscillators moved by r (Q32) of a turn of the note,

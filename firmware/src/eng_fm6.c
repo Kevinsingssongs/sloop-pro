@@ -379,6 +379,13 @@ static const preset_t FM6_PRESETS[] = {
     {"TINE TREM", {0, 0, 0, 0, 0, 0, 0, 0}, {0, 0, 127, 0}, 0, 0, FX(0, 45, 40, 35), XP(P_LSYNC + 1, 7, P_LWAVE + 1, 0, P_LD_AMP + 1, 80, P_LPOL + 1, 1)},
     {"GLASS ECHO", {0, 0, 0, 0, 0, 0, 0, 1}, {0, 0, 127, 0}, 0, 0, FX(0, 10, 90, 60)},
     {"TYCHO BELLS", {0, 0, -6, 0, 0, 0, 6, 1}, {0, 0, 127, 0}, 0, 0, FX(0, 30, 50, 60)},
+    /* (mod) ORCHID page: its reed piano and FM voices, in spirit (original settings; PTCH F1 tine, F2 bell, F4 brass,
+     * F5 pad) */
+    {"REED PIANO", {0, 0, 10, 0, 6, 0, 0, 0}, {0, 0, 127, 0}, 0, 0, FX(18, 60, 16, 30), XP(P_LSYNC + 1, 6, P_LWAVE + 1, 0, P_LD_AMP + 1, 30, P_LPOL + 1, 1)},
+    {"WARM REED", {0, 0, -4, 0, 0, 0, 12, 0}, {0, 0, 127, 0}, 0, 0, FX(10, 80, 20, 40)},
+    {"FM GLOW", {0, 0, 0, 0, 0, 0, 20, 4}, {0, 0, 127, 0}, 0, 0, FX(0, 90, 20, 80)},
+    {"CRYSTAL KEY", {0, 0, -10, 0, 0, 0, 10, 1}, {0, 0, 127, 0}, 0, 0, FX(0, 60, 40, 60)},
+    {"FM HORNS", {0, 0, 4, 0, 0, 0, 10, 3}, {0, 0, 127, 0}, 0, 0, FX(0, 70, 10, 40)},
 };
 
 /* (after Clipper 1.2) UNISON (voice.c unison_spread): the six operators moved together by r (Q32) of a turn of

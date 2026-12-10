@@ -714,8 +714,9 @@ UI_SMALL static void select_engine(uint32_t e)
  * the rest), then the used user presets: the PRESETS knob and the PRESETS page browse it. By name: an
  * engine's preset table may change order; tests/ui_pages_test.c checks every preset is here once */
 /* (mod) Kevin's library: KEYS, SYNTH, BASS and RHYTHM, 32 of each (two pages of 16), after Tame Impala, FKJ and Tycho */
-enum { BK_KEYS, BK_SYNTH, BK_BASS, BK_RHYTHM, BK_PLUCK };   /* (mod: PLUCK, plucks and Juno brass) */
-static const char *const BANK_KIND[] = {"KEYS", "SYNTH", "BASS", "RHYTM", "PLUCK"};
+enum { BK_KEYS, BK_SYNTH, BK_BASS, BK_RHYTHM, BK_PLUCK, BK_ORCHID };   /* (mod: PLUCK, plucks and Juno brass; ORCHID) */
+static const char *const BANK_KIND[] = {"KEYS", "SYNTH", "BASS", "RHYTM", "PLUCK", "ORCHD"};
+_Static_assert(sizeof BANK_KIND / sizeof BANK_KIND[0] == BK_ORCHID + 1u, "a name a kind");
 static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_KEYS, 4, "GRAND PNO"}, {BK_KEYS, 4, "WARM PNO"}, {BK_KEYS, 4, "FELT PIANO"},
     {BK_KEYS, 4, "DUSTY PNO"}, {BK_KEYS, 4, "LOFI KEYS"}, {BK_KEYS, 1, "PHASE WURLI"},
@@ -767,6 +768,13 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_PLUCK, 0, "SUN PLUCK"}, {BK_PLUCK, 0, "SAW PLUCK"}, {BK_PLUCK, 1, "GLASS PLUCK"},
     {BK_PLUCK, 1, "KALIMBA PLK"}, {BK_PLUCK, 1, "MARIMBA PLK"}, {BK_PLUCK, 2, "CZ PLUCK"},
     {BK_PLUCK, ENGI_PHYS, "NYLON PLK"},
+    /* (mod) ORCHID: sounds in the spirit of Telepathic Instruments' Orchid (VA, reed piano, FM; a bass) */
+    {BK_ORCHID, 0, "OPAL PAD"}, {BK_ORCHID, ENGI_FM6, "REED PIANO"}, {BK_ORCHID, 0, "VELVET STR"},
+    {BK_ORCHID, 0, "SILK BRASS"}, {BK_ORCHID, ENGI_FM6, "WARM REED"}, {BK_ORCHID, 0, "HALO PAD"},
+    {BK_ORCHID, 0, "MOON LEAD"}, {BK_ORCHID, ENGI_FM6, "FM GLOW"}, {BK_ORCHID, 0, "DUSK SWELL"},
+    {BK_ORCHID, ENGI_FM6, "CRYSTAL KEY"}, {BK_ORCHID, 0, "PETAL HIT"}, {BK_ORCHID, 0, "SUNNY KEYS"},
+    {BK_ORCHID, ENGI_FM6, "FM HORNS"}, {BK_ORCHID, 0, "WARPED PAD"}, {BK_ORCHID, 0, "ORC BASS"},
+    {BK_ORCHID, 0, "ORC SYNBASS"},
 };
 #define NBANK (sizeof BANK / sizeof BANK[0])
 static uint8_t bank_pi[NBANK];                       /* the preset index of each entry in its engine */
