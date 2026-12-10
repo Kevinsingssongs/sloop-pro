@@ -599,6 +599,26 @@ static void vis_sloop(void)
     }
 }
 
+/* (mod) the four macros along the bottom (rows 200..239): what KNOB 1..4 set on this screen (ui.c home_param: a synth
+ * track's cutoff, resonance, reverb, delay; the drum track's level, reverb, pan, length), a bar each, the one turned
+ * lit */
+static void vis_macros(void)
+{
+    uint32_t k;
+    uint16_t tc = TE_COL[song.sel & 3u];
+    cv_rect(0, 198, 240, 42, C_BLACK);
+    cv_rect(0, 198, 240, 1, C_DIM);
+    for (k = 0; k < 4u; k++) {
+        int16_t *vp;
+        const param_desc_t *d = home_param(k, &vp);
+        int32_t x = (int32_t)k * 60 + 6, span = d->max - d->min, w = span > 0 ? (*vp - d->min) * 48 / span : 0;
+        int hot = ui.hot_t && ui.hot_col == k;
+        cv_text(x, 203, &FONT_S, d->label, hot ? C_WHITE : C_DIM);
+        cv_rect(x, 226, 48, 6, RGB(36, 36, 36));
+        cv_rect(x, 226, clamp(w, 0, 48), 6, hot ? C_WHITE : tc);
+    }
+}
+
 /* the visualiser, every other frame: the update, then both bands */
 static void vis_draw(void)
 {
@@ -638,12 +658,103 @@ static void vis_draw(void)
                 cv_text(4, 2, &FONT_S, n, C_DIM);
             }
         }
+        if (pass)
+            vis_macros();                           /* (mod) the macros along the bottom */
         cv_oy = 0;
         cv_blit(0, pass * 120u);
     }
     if (vis_name_t)
         vis_name_t--;
 }
+
+#if BOARD_SMK37
+/* (mod) ORCHID CHORDS' screen (seq.c orc_*): the chord played last, big (its name, its notes), the eight pads (the
+ * held ones lit), the macros; until a chord is played, the type held (or what to do) */
+static const char *const ORC_NOTE[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+static void orc_suffix(uint32_t mask, char *b)   /* the chord's name after its root ("m7", "maj9", "dim7"...) */
+{
+    uint32_t ty = orc_type(mask), s6 = (mask >> 4) & 1u, m7 = (mask >> 5) & 1u, M7 = (mask >> 6) & 1u, n9 = (mask >> 7) & 1u;
+    const char *base = ty == 0u ? "dim" : ty == 1u ? "m" : ty == 3u ? "sus" : "";
+    b[0] = 0;
+    if (ty == 0u && m7 && !M7) {
+        str_cpy(b, n9 ? "m9b5" : "m7b5", 8);
+        return;
+    }
+    if (ty == 0u && s6 && !m7 && !M7) {
+        str_cpy(b, n9 ? "dim7add9" : "dim7", 10);
+        return;
+    }
+    if (ty != 3u)
+        str_cpy(b, base, 4);
+    if (s6)
+        str_cpy(b + str_len(b), n9 && !m7 && !M7 ? "6/9" : "6", 4);
+    if (M7)
+        str_cpy(b + str_len(b), n9 ? "maj9" : "maj7", 5);
+    else if (m7)
+        str_cpy(b + str_len(b), n9 ? "9" : "7", 2);
+    else if (n9 && !s6)
+        str_cpy(b + str_len(b), "add9", 5);
+    if (ty == 3u)
+        str_cpy(b + str_len(b), "sus4", 5);
+}
+static void chord_draw(void)
+{
+    static const char *const LBL[8] = {"DIM", "MIN", "MAJ", "SUS", "6", "m7", "M7", "9"};
+    uint32_t pass, m = orc_mask(), i, recent = orc_root != 0xFFu && fm1_ms - orc_ms < 4000u;
+    uint16_t tc = TE_COL[song.sel & 3u], amber = RGB(255, 180, 60), blue = RGB(120, 200, 255);
+    char root[8], name[20], notes[24];                  /* (the big font has no small letters: the root big, the rest
+                                                         * beside it) */
+    if (!ui.force && (ui.frame & 1u))
+        return;
+    if (recent) {                                   /* the chord played last */
+        str_cpy(root, ORC_NOTE[orc_root % 12u], 3);
+        orc_suffix(orc_mask_last, name);
+        notes[0] = 0;
+        for (i = 0; i < orc_n && i < 4u; i++) {
+            if (i)
+                str_cpy(notes + str_len(notes), "  ", 3);
+            str_cpy(notes + str_len(notes), ORC_NOTE[orc_nt[i] % 12u], 3);
+        }
+    } else if (orc_type(m) < 4u) {                  /* a type held, no key yet */
+        str_cpy(root, "-", 2);
+        orc_suffix(m, name);
+        str_cpy(notes, "PLAY A KEY", 12);
+    } else {
+        str_cpy(root, "CHORDS", 8);
+        name[0] = 0;
+        str_cpy(notes, "HOLD PADS, PLAY KEYS", 22);
+    }
+    for (pass = 0; pass < 2u; pass++) {
+        cv_begin(240, 120, C_BLACK);
+        cv_oy = -(int32_t)(pass * 120u);
+        cv_text(120 - text_w(&FONT_S, "CHORD MODE") / 2, 4, &FONT_S, "CHORD MODE", tc);
+        {
+            int32_t wr = text_w(&FONT_L, root), ws = name[0] ? text_w(&FONT_S, name) + 4 : 0, x0 = 120 - (wr + ws) / 2;
+            cv_text(x0, 34, &FONT_L, root, recent ? amber : C_WHITE);
+            if (name[0])
+                cv_text(x0 + wr + 4, 50, &FONT_S, name, recent ? amber : C_WHITE);
+        }
+        cv_text(120 - text_w(&FONT_S, notes) / 2, 84, &FONT_S, notes, recent ? C_WHITE : C_DIM);
+        for (i = 0; i < 8u; i++) {                  /* the pads, as they sit: types above, extensions below */
+            int32_t x = 12 + (int32_t)(i & 3u) * 56, y = i < 4u ? 114 : 150, on = (int32_t)((m >> i) & 1u);
+            uint16_t c = i < 4u ? amber : blue;
+            if (on)
+                cv_rect(x, y, 48, 28, c);
+            else {
+                cv_rect(x, y, 48, 1, c);
+                cv_rect(x, y + 27, 48, 1, c);
+                cv_rect(x, y, 1, 28, c);
+                cv_rect(x + 47, y, 1, 28, c);
+            }
+            cv_text(x + 24 - text_w(&FONT_S, LBL[i]) / 2, y + 6, &FONT_S, LBL[i], on ? C_BLACK : c);
+        }
+        if (pass)
+            vis_macros();
+        cv_oy = 0;
+        cv_blit(0, pass * 120u);
+    }
+}
+#endif
 /* SELECT on the visualiser: the next / previous style (round) */
 static void vis_select(int32_t s)
 {

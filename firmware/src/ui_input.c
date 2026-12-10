@@ -52,6 +52,13 @@ UI_SMALL static void led_put(uint8_t *nl, uint32_t id, int on)
 static const uint8_t FAM_BTN[FAM_COUNT] = {B_HOME, B_ENV, B_LFO, B_FX, B_SCL, B_EDIT, B_GLO, B_SAVE,
                                            B_ARP, B_SEQ, B_HOME};   /* button of each page family (TRACKS: HOME) */
 
+#if BOARD_SMK37
+UI_SMALL static void orc_set(int on)             /* (mod) ORCHID CHORDS on / off (seq.c orc_on) */
+{
+    orc_on = (uint8_t)(on != 0);
+    ui.force = 1;
+}
+#endif
 UI_SMALL static uint32_t cur_fam(void) { return ui.home ? FAM_HOME : cur_page()->fam; }
 UI_SMALL static uint32_t cur_btn(void)                      /* the button of the screen shown */
 {
@@ -314,7 +321,8 @@ UI_SMALL static void ui_leds(void)
             bt_acc = 0;                                 /* (a tap: the beat starts there) */
         fm1_led[SMK_BTN_KNOB_BANK] = bt_acc < 15000u;
     }
-    smk_pad_pick = (uint16_t)(pick_shown() ? 0xFFFFu : 0u);   /* (these pads: no notes) */
+    smk_pad_pick = (uint16_t)((pick_shown() ? 0xFFFFu : 0u) | (orc_on ? orc_hw_mask() : 0u));   /* (these pads: no notes;
+                                                     * (mod) chord mode: the left half, its buttons) */
     smk_pad_grid = (uint8_t)padgrid_on();          /* (steps and tiles: reading order) */
     smk_pad_drums = (uint8_t)(!pad_steps && ui.layer == LY_PLAY && !smk_pad_grid);   /* the pads: DRUM KIT, NOTES (neither: */
     smk_pad_steps = (uint8_t)(pad_steps == PADS_STEPS && ui.layer == LY_PLAY && !smk_pad_grid);   /* the white keys) or STEPS */
@@ -452,6 +460,17 @@ UI_SMALL static void ui_leds(void)
                     fl_until[p] = ms_deadline(80u);
                 if (ms_pending(&fl_until[p]))
                     padled_set(p, 120, 120, 120);
+            }
+        }
+        if (orc_on && !pick_shown()) {             /* (mod) chord mode: its eight pads, the types amber, the extensions
+                                                    * blue, a held one bright */
+            uint32_t m = orc_mask(), i;
+            for (i = 0; i < 8u; i++) {
+                uint32_t hw = SMK_PAD_OF_WHITE(ORC_PAD[i]), on = (m >> i) & 1u;
+                if (i < 4u)
+                    padled_set(hw, on ? 255 : 70, on ? 180 : 40, on ? 60 : 0);
+                else
+                    padled_set(hw, on ? 120 : 0, on ? 200 : 40, on ? 255 : 90);
             }
         }
     }
@@ -1606,9 +1625,14 @@ UI_SMALL static void ui_input(void)
     if (home == BT_TAP) {                               /* HOME acts on release: a hold opens the menu */
         if (!ui.home && cur_page()->scope == SC_TRK && !vis_on)
             vis_open();                                 /* HOME on HOME: the visualiser (ui_vis.c) */
-        else {
-            vis_on = 0;                                 /* (HOME again: back to the TRACKS screen) */
-            go_home();
+        else if (vis_shown()) {
+            go_home();                                  /* (HOME on the visualiser: the TRACKS screen) */
+            vis_on = 0;
+#if BOARD_SMK37
+            vis_on_req = 0;
+#endif
+        } else {
+            go_home();                                  /* (mod) elsewhere: home, the visualiser (go_home) */
         }
     }
     cursor_fix();                                       /* LEN may have changed (knob, editor, load) */
@@ -1628,6 +1652,37 @@ UI_SMALL static void ui_input(void)
         if (ev)
             ui.force = 1;
     }
+#if BOARD_SMK37
+    {   /* (mod) ORCHID CHORDS: CHORD held half a second turns chord mode on (seq.c orc_on: the pads' left half its
+         * buttons, the screen the chord: ui_vis.c chord_draw); tapped, its page (ENV) as ever. With chord mode on,
+         * CHORD or any page button pressed turns it off (that button then does what it does) */
+        static uint8_t cd_down, cd_used;
+        static uint32_t cd_t0;
+        uint32_t cb = 1u << panel.btn[B_ENV], menu = 0, q;
+        static const uint8_t MENU_B[] = {B_FX, B_SCL, B_LFO, B_EDIT, B_GLO, B_SAVE, B_ARP, B_SEQ, B_HOME};
+        for (q = 0; q < sizeof MENU_B; q++)
+            menu |= 1u << panel.btn[MENU_B[q]];
+        if (orc_on && (pressed & menu))
+            orc_set(0);
+        if (pressed & cb) {
+            pressed &= ~cb;
+            cd_down = 1;
+            cd_t0 = fm1_ms;
+            cd_used = 0;
+            if (orc_on) {
+                orc_set(0);
+                cd_used = 1;
+            }
+        } else if (cd_down && !(fm1_in.buttons & cb)) {
+            cd_down = 0;
+            if (!cd_used)
+                open_family(FAM_ENV);
+        } else if (cd_down && !cd_used && fm1_ms - cd_t0 >= 450u) {
+            cd_used = 1;
+            orc_set(1);
+        }
+    }
+#endif
     for (id = 0; id < FM1_NBTN; id++) {
         if (!((pressed >> id) & 1u))
             continue;

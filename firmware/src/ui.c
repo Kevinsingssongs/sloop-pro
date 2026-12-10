@@ -560,11 +560,17 @@ UI_SMALL static void page_fix(void)
     page_entered();
 }
 
+#if BOARD_SMK37
+static uint8_t vis_on_req;                         /* (mod) go_home: the visualiser on (ui_draw.c takes it) */
+#endif
 UI_SMALL static void go_home(void)
 {
 #if FELUCCA_ARRANGER
     ui.home = 0;
     ui.page = (uint8_t)page_first(FAM_TRK);
+#if BOARD_SMK37
+    vis_on_req = 1;                                 /* (mod) home is the visualiser (the default view) */
+#endif
 #else
     ui.home = 1;
 #endif

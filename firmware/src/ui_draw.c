@@ -1148,8 +1148,13 @@ static void daw_set(uint32_t on, int splash);
 static void daw_edit_open(void);
 #endif
 static void vis_draw(void);                     /* ui_vis.c */
+#if BOARD_SMK37
+static void chord_draw(void);                   /* ui_vis.c: (mod) ORCHID CHORDS' screen */
+static uint8_t chord_shown_last;
+#endif
 static int vis_shown(void);
-static uint8_t vis_on, vis_shown_last, vis_name_t;   /* the visualiser (ui_vis.c): on, drawn last frame, its name's time */
+static uint8_t vis_on = 1, vis_shown_last, vis_name_t;   /* the visualiser (ui_vis.c): on (mod: from power-on: the
+                                                     * default view), drawn last frame, its name's time */
 UI_SMALL static void ui_draw(void)
 {
     ui.frame++;
@@ -1238,6 +1243,27 @@ UI_SMALL static void ui_draw(void)
         ui.force = 0;
         return;
     }
+#if BOARD_SMK37
+    if (vis_on_req) {                                   /* (mod) home: the visualiser */
+        vis_on_req = 0;
+        vis_on = 1;
+    }
+    if (orc_on && !ui.menu) {                           /* (mod) chord mode: its screen, whatever page is up */
+        if (!chord_shown_last)
+            ui.force = 1;
+        chord_shown_last = 1;
+        chord_draw();
+        ui_timers();
+        ui.force = 0;
+        return;
+    }
+    if (chord_shown_last) {                             /* back from it */
+        chord_shown_last = 0;
+        vis_shown_last = 0;
+        lcd_fill(0, 0, 240, 240, C_BLACK);
+        ui.force = 1;
+    }
+#endif
     if (vis_shown()) {                                  /* the visualiser over the TRACKS screen */
         vis_draw();
         ui_timers();
